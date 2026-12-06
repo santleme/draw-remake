@@ -10,7 +10,6 @@ add_executable(drawremake_unit_tests
     unit/test_jsonl.cpp
     unit/test_model_pen_tracker.cpp
     unit/test_one_euro_filter.cpp
-    unit/test_page_diff_engine.cpp
     unit/test_paper_tracker.cpp
     unit/test_pen_tracker.cpp
     unit/test_replay_pipeline.cpp
@@ -64,6 +63,12 @@ add_test(
     NAME train_dataset_integrity
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/unit/train_dataset_test.py
             --dataset ${CMAKE_CURRENT_SOURCE_DIR}/../tools/train/dataset.py
+)
+
+add_test(
+    NAME annotation_coverage_unit
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/unit/annotation_coverage_test.py
+            --module ${CMAKE_CURRENT_SOURCE_DIR}/../tools/annotate/coverage.py
 )
 
 add_test(

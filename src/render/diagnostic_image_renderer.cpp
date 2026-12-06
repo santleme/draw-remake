@@ -142,4 +142,38 @@ void DiagnosticImageRenderer::render(const ReplayFrameSnapshot& snapshot) {
     ++frames_written_;
 }
 
+// The sheet region of one committed block, seen from straight above: the frame is warped through the
+// paper homography, so the crop has no perspective and carries whatever is in front of the paper right now.
+std::string saveRectifiedCrop(const std::string& directory, const StrokeCommitEvent& commit,
+                              const ReplayFrameSnapshot& snapshot) {
+    if (!snapshot.paper.image_to_normalized.has_value()) {
+        return {};
+    }
+    const auto to_image = snapshot.paper.image_to_normalized->inverted();
+    if (!to_image.has_value()) {
+        return {};
+    }
+    constexpr float kPad = 0.02F;
+    const auto& b = commit.bbox_normalized;
+    const float x1 = std::max(0.0F, b.x1 - kPad), y1 = std::max(0.0F, b.y1 - kPad);
+    const float x2 = std::min(1.0F, b.x2 + kPad), y2 = std::min(1.0F, b.y2 + kPad);
+    const auto& c = snapshot.paper.corners_image;  // TL TR BR BL: output size follows the sheet's own proportions
+    const auto length = [](const Point2f& a, const Point2f& d) { return std::hypot(a.x - d.x, a.y - d.y); };
+    const int width = std::max(16, static_cast<int>((x2 - x1) * 0.5F * (length(c[0], c[1]) + length(c[3], c[2]))));
+    const int height = std::max(16, static_cast<int>((y2 - y1) * 0.5F * (length(c[0], c[3]) + length(c[1], c[2]))));
+    const Point2f corners[4] = {{x1, y1}, {x2, y1}, {x2, y2}, {x1, y2}};
+    std::vector<cv::Point2f> source;
+    const std::vector<cv::Point2f> target{{0, 0}, {static_cast<float>(width), 0},
+                                            {static_cast<float>(width), static_cast<float>(height)}, {0, static_cast<float>(height)}};
+    for (const auto& corner : corners) {
+        const auto p = to_image->apply(corner);
+        source.emplace_back(p.x, p.y);
+    }
+    const cv::Mat bgr = colorImage(snapshot.frame);
+    cv::Mat crop;
+    cv::warpPerspective(bgr, crop, cv::getPerspectiveTransform(source, target), cv::Size(width, height), cv::INTER_AREA);
+    const std::string path = directory + "/commit_" + std::to_string(commit.commit_id) + ".png";
+    return cv::imwrite(path, crop) ? path : std::string{};
+}
+
 }  // namespace drawremake

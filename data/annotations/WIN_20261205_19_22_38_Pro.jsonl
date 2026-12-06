@@ -1,79 +1,178 @@
-{"type": "meta", "video_sha256": "6c247a7bbf61113a4b7753d44cbe69c6f10da6562e75ef7eaf718257203c2028", "width": 1920, "height": 1080, "frames": 1208, "annotator": "claude-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 8, "estimated_corner_uncertainty_px": 8}
+{"type": "meta", "video_sha256": "6c247a7bbf61113a4b7753d44cbe69c6f10da6562e75ef7eaf718257203c2028", "width": 1920, "height": 1080, "frames": 1208, "annotator": "claude-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 8, "estimated_corner_uncertainty_px": 8, "splits": {"train": [[0, 465], [670, 760]], "val": [[466, 590]], "test": [[900, 1055]]}, "negative_ranges": [[105, 135]], "region": [560, 120, 800, 688]}
+{"type": "frame", "sequence": 0, "visibility": "visible", "tip_image": [1081.3, 405.3], "human": true}
+{"type": "frame", "sequence": 32, "contact": "hover", "human": true}
 {"type": "frame", "sequence": 100, "visibility": "absent", "contact": "hover", "paper_corners": [[695, 212], [1240, 210], [1288, 741], [628, 741]]}
-{"type": "frame", "sequence": 172, "visibility": "visible", "tip_image": [1256.5, 619.5]}
-{"type": "frame", "sequence": 180, "visibility": "visible", "tip_image": [1211.0, 653.5]}
-{"type": "frame", "sequence": 188, "visibility": "visible", "tip_image": [1221.0, 676.5]}
-{"type": "frame", "sequence": 190, "visibility": "visible", "tip_image": [1217, 660]}
-{"type": "frame", "sequence": 196, "visibility": "visible", "tip_image": [1219.0, 655.5]}
-{"type": "frame", "sequence": 204, "visibility": "visible", "tip_image": [1213.0, 676.0]}
-{"type": "frame", "sequence": 212, "visibility": "visible", "tip_image": [1209.0, 671.0]}
-{"type": "frame", "sequence": 220, "visibility": "visible", "tip_image": [1206.5, 660.5]}
-{"type": "frame", "sequence": 228, "visibility": "visible", "tip_image": [1206.0, 648.5]}
-{"type": "frame", "sequence": 235, "visibility": "visible", "tip_image": [1205, 650], "contact": "touch"}
-{"type": "frame", "sequence": 236, "visibility": "visible", "tip_image": [1211.5, 657.5]}
-{"type": "frame", "sequence": 244, "visibility": "visible", "tip_image": [1201.0, 670.0]}
-{"type": "frame", "sequence": 252, "visibility": "visible", "tip_image": [1196.5, 668.0]}
-{"type": "frame", "sequence": 268, "visibility": "visible", "tip_image": [1184.0, 658.0]}
-{"type": "frame", "sequence": 276, "visibility": "visible", "tip_image": [1163.0, 674.5]}
-{"type": "frame", "sequence": 280, "visibility": "visible", "tip_image": [1165, 674], "contact": "touch"}
-{"type": "frame", "sequence": 284, "visibility": "visible", "tip_image": [1163.0, 674.0]}
-{"type": "frame", "sequence": 292, "visibility": "visible", "tip_image": [1166.0, 659.0]}
-{"type": "frame", "sequence": 300, "visibility": "visible", "tip_image": [1158.0, 649.5]}
-{"type": "frame", "sequence": 316, "visibility": "visible", "tip_image": [1148.0, 667.0]}
-{"type": "frame", "sequence": 324, "visibility": "visible", "tip_image": [1140.0, 672.0]}
-{"type": "frame", "sequence": 325, "visibility": "visible", "tip_image": [1150, 684], "contact": "touch"}
-{"type": "frame", "sequence": 332, "visibility": "visible", "tip_image": [1126.0, 669.5]}
-{"type": "frame", "sequence": 340, "visibility": "visible", "tip_image": [1135.0, 672.0]}
-{"type": "frame", "sequence": 348, "visibility": "visible", "tip_image": [1124.5, 655.0]}
-{"type": "frame", "sequence": 364, "visibility": "visible", "tip_image": [1101.0, 667.0]}
-{"type": "frame", "sequence": 370, "visibility": "visible", "tip_image": [1106, 677], "contact": "touch"}
-{"type": "frame", "sequence": 372, "visibility": "visible", "tip_image": [1098.0, 676.0]}
-{"type": "frame", "sequence": 380, "visibility": "visible", "tip_image": [1091.5, 677.5]}
-{"type": "frame", "sequence": 388, "visibility": "visible", "tip_image": [1089.0, 656.5]}
-{"type": "frame", "sequence": 396, "visibility": "visible", "tip_image": [1074.0, 673.0]}
-{"type": "frame", "sequence": 404, "visibility": "visible", "tip_image": [1074.0, 649.5]}
-{"type": "frame", "sequence": 412, "visibility": "visible", "tip_image": [1044.0, 653.5]}
-{"type": "frame", "sequence": 415, "visibility": "visible", "tip_image": [1052, 671], "contact": "touch"}
-{"type": "frame", "sequence": 420, "visibility": "visible", "tip_image": [1055.0, 675.5]}
-{"type": "frame", "sequence": 428, "visibility": "visible", "tip_image": [1035.0, 647.5]}
-{"type": "frame", "sequence": 436, "visibility": "visible", "tip_image": [1033.0, 678.0]}
-{"type": "frame", "sequence": 444, "visibility": "visible", "tip_image": [1019.0, 657.5]}
-{"type": "frame", "sequence": 478, "visibility": "visible", "tip_image": [966.5, 658.0]}
-{"type": "frame", "sequence": 486, "visibility": "visible", "tip_image": [958.5, 660.0]}
-{"type": "frame", "sequence": 494, "visibility": "visible", "tip_image": [934.5, 675.5]}
-{"type": "frame", "sequence": 502, "visibility": "visible", "tip_image": [926.0, 677.0]}
-{"type": "frame", "sequence": 505, "visibility": "visible", "tip_image": [930, 685], "contact": "touch"}
-{"type": "frame", "sequence": 510, "visibility": "visible", "tip_image": [927.5, 656.0]}
-{"type": "frame", "sequence": 518, "visibility": "visible", "tip_image": [937.5, 652.0]}
-{"type": "frame", "sequence": 550, "visibility": "visible", "tip_image": [932.5, 658.0], "contact": "touch"}
-{"type": "frame", "sequence": 558, "visibility": "visible", "tip_image": [940.0, 656.0]}
-{"type": "frame", "sequence": 566, "visibility": "visible", "tip_image": [934.5, 682.5]}
-{"type": "frame", "sequence": 574, "visibility": "visible", "tip_image": [942.0, 652.5]}
-{"type": "frame", "sequence": 640, "visibility": "absent", "contact": "hover", "paper_corners": [[685, 197], [1218, 179], [1290, 692], [637, 718]]}
-{"type": "frame", "sequence": 685, "visibility": "visible", "tip_image": [1033, 753]}
-{"type": "frame", "sequence": 730, "visibility": "visible", "tip_image": [841, 763]}
+{"type": "frame", "sequence": 160, "visibility": "visible", "tip_image": [1154.7, 484.0], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 168, "visibility": "visible", "tip_image": [1253.3, 604.0], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 172, "visibility": "visible", "tip_image": [1256.5, 619.5], "contact": "hover", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 176, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 180, "visibility": "visible", "tip_image": [1211.0, 653.5], "contact": "hover", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 184, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 188, "visibility": "visible", "tip_image": [1221.0, 676.5], "contact": "hover", "human": true}
+{"type": "frame", "sequence": 190, "visibility": "visible", "tip_image": [1217, 660], "contact": "hover", "human": true}
+{"type": "frame", "sequence": 192, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 196, "visibility": "visible", "tip_image": [1219.0, 655.5], "contact": "hover", "human": true}
+{"type": "frame", "sequence": 200, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 204, "visibility": "visible", "tip_image": [1213.0, 676.0], "contact": "hover", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 208, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 212, "visibility": "visible", "tip_image": [1209.0, 671.0], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 216, "contact": "touch", "human": true}
+{"type": "frame", "sequence": 220, "visibility": "visible", "tip_image": [1206.5, 660.5], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 224, "contact": "touch", "human": true}
+{"type": "frame", "sequence": 228, "visibility": "visible", "tip_image": [1205.5, 646.5], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 232, "visibility": "visible", "tip_image": [1202.2, 653.7], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 235, "visibility": "visible", "tip_image": [1203.7, 650.6], "contact": "touch", "human": true}
+{"type": "frame", "sequence": 236, "visibility": "visible", "tip_image": [1210.3, 651.4], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 240, "visibility": "visible", "tip_image": [1175.4, 643.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 244, "visibility": "visible", "tip_image": [1198.3, 670.1], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 248, "visibility": "visible", "tip_image": [1196.0, 662.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 252, "visibility": "visible", "tip_image": [1196.4, 669.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 256, "visibility": "visible", "tip_image": [1186.3, 661.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 264, "visibility": "visible", "tip_image": [1188.5, 660.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 268, "visibility": "visible", "tip_image": [1187.8, 659.7], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 272, "visibility": "visible", "tip_image": [1170.1, 658.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 276, "visibility": "visible", "tip_image": [1161.6, 674.4], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 280, "visibility": "visible", "tip_image": [1163.5, 674.6], "contact": "touch", "human": true}
+{"type": "frame", "sequence": 284, "visibility": "visible", "tip_image": [1163.2, 674.4], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 288, "visibility": "visible", "tip_image": [1170.6, 659.7], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 292, "visibility": "visible", "tip_image": [1166.7, 659.7], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 296, "visibility": "visible", "tip_image": [1165.1, 659.9], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 300, "visibility": "visible", "tip_image": [1162.6, 654.0], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 304, "visibility": "visible", "tip_image": [1166.0, 650.7], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 312, "visibility": "visible", "tip_image": [1140.5, 668.4], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 316, "visibility": "visible", "tip_image": [1148.2, 667.3], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 320, "visibility": "visible", "tip_image": [1146.9, 654.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 324, "visibility": "visible", "tip_image": [1140.7, 669.3], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 325, "visibility": "visible", "tip_image": [1146.6, 678.1], "contact": "touch", "human": true}
+{"type": "frame", "sequence": 328, "visibility": "visible", "tip_image": [1147.2, 684.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 332, "visibility": "visible", "tip_image": [1126.3, 669.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 336, "visibility": "visible", "tip_image": [1116.7, 675.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 340, "visibility": "visible", "tip_image": [1133.1, 674.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 344, "visibility": "visible", "tip_image": [1132.2, 650.9], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 348, "visibility": "visible", "tip_image": [1131.8, 650.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 352, "visibility": "visible", "tip_image": [1126.6, 646.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 360, "visibility": "visible", "tip_image": [1099.9, 670.0], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 364, "visibility": "visible", "tip_image": [1101.2, 667.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 368, "visibility": "visible", "tip_image": [1100.7, 653.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 370, "visibility": "visible", "tip_image": [1105.9, 675.3], "contact": "touch", "human": true}
+{"type": "frame", "sequence": 372, "visibility": "visible", "tip_image": [1098.7, 676.8], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 376, "visibility": "visible", "tip_image": [1091.0, 677.6], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 380, "visibility": "visible", "tip_image": [1090.5, 678.3], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 384, "visibility": "visible", "tip_image": [1085.5, 661.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 388, "visibility": "visible", "tip_image": [1086.7, 658.8], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 392, "visibility": "visible", "tip_image": [1101.3, 662.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 396, "visibility": "visible", "tip_image": [1075.0, 674.1], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 400, "visibility": "visible", "tip_image": [1077.8, 662.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 404, "visibility": "visible", "tip_image": [1076.2, 652.4], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 408, "visibility": "visible", "tip_image": [1068.7, 651.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 412, "visibility": "visible", "tip_image": [1044.5, 655.0], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 415, "visibility": "visible", "tip_image": [1049.5, 670.2], "contact": "touch", "human": true}
+{"type": "frame", "sequence": 416, "visibility": "visible", "tip_image": [1053.3, 678.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 420, "visibility": "visible", "tip_image": [1054.1, 677.9], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 424, "visibility": "visible", "tip_image": [1051.6, 650.8], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 428, "visibility": "visible", "tip_image": [1051.3, 651.0], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 432, "visibility": "visible", "tip_image": [1019.9, 671.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 436, "visibility": "visible", "tip_image": [1030.0, 678.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 440, "visibility": "visible", "tip_image": [1019.2, 667.8], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 444, "visibility": "visible", "tip_image": [1019.6, 658.4], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 448, "visibility": "visible", "tip_image": [1013.2, 676.4], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 456, "visibility": "visible", "tip_image": [657.1, 403.9], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 464, "visibility": "visible", "tip_image": [948.4, 658.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 472, "visibility": "visible", "tip_image": [973.3, 674.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 478, "visibility": "visible", "tip_image": [979.0, 662.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 480, "visibility": "visible", "tip_image": [980.3, 678.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 486, "visibility": "visible", "tip_image": [957.8, 658.7], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 488, "visibility": "visible", "tip_image": [964.6, 669.0], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 494, "visibility": "visible", "tip_image": [933.7, 675.2], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 496, "visibility": "visible", "tip_image": [942.2, 683.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 502, "visibility": "visible", "tip_image": [923.8, 678.2], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 504, "visibility": "visible", "tip_image": [930.7, 685.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 505, "visibility": "visible", "tip_image": [931.4, 685.0], "contact": "touch", "human": true}
+{"type": "frame", "sequence": 510, "visibility": "visible", "tip_image": [931.5, 660.7], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 512, "visibility": "visible", "tip_image": [917.2, 653.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 518, "visibility": "visible", "tip_image": [933.9, 651.2], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 520, "visibility": "visible", "tip_image": [925.5, 659.2], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 528, "visibility": "visible", "tip_image": [741.6, 532.2], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 536, "visibility": "visible", "tip_image": [829.3, 386.7], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 544, "visibility": "visible", "tip_image": [842.7, 382.7], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 550, "visibility": "visible", "tip_image": [931.8, 653.5], "contact": "hover", "human": true}
+{"type": "frame", "sequence": 552, "visibility": "visible", "tip_image": [939.0, 669.4], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 558, "visibility": "visible", "tip_image": [940.9, 659.7], "contact": "hover", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 560, "visibility": "visible", "tip_image": [940.6, 684.8], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 566, "visibility": "visible", "tip_image": [925.1, 676.8], "contact": "hover", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 568, "visibility": "visible", "tip_image": [939.1, 662.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 574, "visibility": "visible", "tip_image": [940.4, 654.8], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 576, "visibility": "visible", "tip_image": [925.4, 659.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 584, "visibility": "visible", "tip_image": [941.3, 685.7], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 592, "visibility": "visible", "tip_image": [636.1, 162.1], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 600, "visibility": "visible", "tip_image": [882.7, 390.7], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 608, "visibility": "visible", "tip_image": [880.0, 398.7], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 616, "visibility": "visible", "tip_image": [884.0, 394.7], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 624, "visibility": "visible", "tip_image": [880.0, 416.0], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 632, "visibility": "visible", "tip_image": [876.0, 417.3], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 640, "visibility": "visible", "contact": "hover", "paper_corners": [[685, 197], [1218, 179], [1290, 692], [637, 718]], "tip_image": [1270.7, 81.3], "human": true}
+{"type": "frame", "sequence": 648, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 656, "visibility": "visible", "tip_image": [1186.7, 492.1], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 664, "visibility": "visible", "tip_image": [1186.4, 491.0], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 672, "visibility": "visible", "tip_image": [1123.3, 667.3], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 680, "visibility": "visible", "tip_image": [1101.0, 732.9], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 685, "visibility": "visible", "tip_image": [1029.7, 755.7], "contact": "hover", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 688, "visibility": "visible", "tip_image": [941.5, 762.0], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 696, "visibility": "visible", "tip_image": [851.2, 761.6], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 704, "visibility": "visible", "tip_image": [851.0, 763.6], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 712, "visibility": "visible", "tip_image": [844.5, 764.6], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 720, "visibility": "visible", "tip_image": [837.5, 764.9], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 728, "visibility": "visible", "tip_image": [838.1, 764.5], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 730, "visibility": "visible", "tip_image": [839.1, 762.5], "contact": "hover", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 736, "visibility": "visible", "tip_image": [942.4, 652.2], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 760, "visibility": "visible", "tip_image": [865.3, 302.7], "human": true}
+{"type": "frame", "sequence": 768, "visibility": "visible", "tip_image": [861.3, 108.0], "human": true}
+{"type": "frame", "sequence": 816, "visibility": "visible", "tip_image": [853.3, 12.0], "human": true}
 {"type": "frame", "sequence": 820, "paper_corners": [[693, 191], [1231, 179], [1298, 697], [642, 713]]}
-{"type": "frame", "sequence": 865, "visibility": "occluded"}
-{"type": "frame", "sequence": 932, "visibility": "visible", "tip_image": [1193.0, 600.0]}
-{"type": "frame", "sequence": 938, "visibility": "visible", "tip_image": [1189.0, 584.0]}
-{"type": "frame", "sequence": 950, "visibility": "visible", "tip_image": [1177.5, 587.0]}
-{"type": "frame", "sequence": 955, "visibility": "visible", "tip_image": [1165, 609], "contact": "touch"}
-{"type": "frame", "sequence": 956, "visibility": "visible", "tip_image": [1178.0, 606.0]}
-{"type": "frame", "sequence": 962, "visibility": "visible", "tip_image": [1152.0, 595.5]}
-{"type": "frame", "sequence": 968, "visibility": "visible", "tip_image": [1161.5, 574.0]}
-{"type": "frame", "sequence": 974, "visibility": "visible", "tip_image": [1187.0, 560.0]}
+{"type": "frame", "sequence": 856, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 864, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 865, "visibility": "occluded", "contact": "hover", "human": true}
+{"type": "frame", "sequence": 872, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 880, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 888, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 896, "visibility": "visible", "tip_image": [980.3, 347.0], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 904, "contact": "hover", "human": true}
+{"type": "frame", "sequence": 912, "visibility": "visible", "tip_image": [1179.0, 524.5], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 920, "visibility": "visible", "tip_image": [1196.6, 572.9], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 928, "visibility": "visible", "tip_image": [1194.3, 602.6], "human": true, "contact": "hover"}
+{"type": "frame", "sequence": 932, "visibility": "visible", "tip_image": [1194.1, 597.7], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 936, "visibility": "visible", "tip_image": [620.4, 157.7], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 938, "visibility": "visible", "tip_image": [1194.0, 587.8], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 944, "visibility": "visible", "tip_image": [1173.3, 573.5], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 950, "visibility": "visible", "tip_image": [1179.4, 587.5], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 952, "visibility": "visible", "tip_image": [1197.7, 604.3], "human": true, "contact": "touch"}
+{"type": "frame", "sequence": 955, "visibility": "visible", "tip_image": [1162.2, 605.8], "contact": "touch", "human": true}
+{"type": "frame", "sequence": 956, "visibility": "visible", "tip_image": [1178.8, 605.5], "contact": "touch", "labeler": "claude-visual", "human": true}
+{"type": "frame", "sequence": 960, "visibility": "visible", "tip_image": [1149.8, 590.1], "human": true}
+{"type": "frame", "sequence": 962, "visibility": "visible", "tip_image": [1152.0, 595.5], "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 968, "visibility": "visible", "tip_image": [1161.5, 574.0], "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 970, "visibility": "visible", "tip_image": [1164.9, 571.8], "tip_source": "model-proposal-checked-by-eye", "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 974, "visibility": "visible", "tip_image": [1187.0, 560.0], "contact": "touch", "labeler": "claude-visual-strip"}
 {"type": "frame", "sequence": 992, "visibility": "visible", "tip_image": [1146.5, 545.0]}
 {"type": "frame", "sequence": 998, "visibility": "visible", "tip_image": [1143.5, 552.0]}
-{"type": "frame", "sequence": 1000, "visibility": "visible", "tip_image": [1146, 576], "contact": "touch"}
-{"type": "frame", "sequence": 1010, "visibility": "visible", "tip_image": [1128.5, 574.5]}
+{"type": "frame", "sequence": 1000, "visibility": "visible", "tip_image": [1146, 576], "contact": "hover", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1002, "visibility": "visible", "tip_image": [1084.4, 573.1], "tip_source": "model-proposal-checked-by-eye", "contact": "hover", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1010, "visibility": "visible", "tip_image": [1128.5, 574.5], "contact": "hover", "labeler": "claude-visual-strip"}
 {"type": "frame", "sequence": 1016, "visibility": "visible", "tip_image": [1119.0, 608.5]}
-{"type": "frame", "sequence": 1022, "visibility": "visible", "tip_image": [1116.5, 569.0]}
-{"type": "frame", "sequence": 1028, "visibility": "visible", "tip_image": [1101.5, 603.0]}
-{"type": "frame", "sequence": 1034, "visibility": "visible", "tip_image": [1087.0, 602.5]}
-{"type": "frame", "sequence": 1040, "visibility": "visible", "tip_image": [1084.5, 568.0]}
-{"type": "frame", "sequence": 1045, "visibility": "visible", "tip_image": [1103, 562], "contact": "touch"}
+{"type": "frame", "sequence": 1018, "visibility": "visible", "tip_image": [1117.5, 587.5], "tip_source": "model-proposal-checked-by-eye", "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1022, "visibility": "visible", "tip_image": [1116.5, 569.0], "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1026, "visibility": "visible", "tip_image": [1123.5, 604.9], "tip_source": "model-proposal-checked-by-eye", "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1028, "visibility": "visible", "tip_image": [1101.5, 603.0], "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1034, "visibility": "visible", "tip_image": [1087.0, 602.5], "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1040, "visibility": "visible", "tip_image": [1084.5, 568.0], "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1042, "visibility": "visible", "tip_image": [1107.1, 573.8], "tip_source": "model-proposal-checked-by-eye", "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1045, "visibility": "visible", "tip_image": [1103, 562], "contact": "touch", "labeler": "claude-visual-strip"}
 {"type": "frame", "sequence": 1046, "visibility": "visible", "tip_image": [1098.0, 551.0]}
+{"type": "frame", "sequence": 1050, "visibility": "visible", "tip_image": [1094.1, 637.4], "tip_source": "model-proposal-checked-by-eye", "contact": "hover", "labeler": "claude-visual-strip"}
 {"type": "frame", "sequence": 1058, "visibility": "occluded"}
 {"type": "frame", "sequence": 1064, "visibility": "occluded"}
 {"type": "frame", "sequence": 1070, "visibility": "occluded"}
+{"type": "frame", "sequence": 1114, "visibility": "visible", "tip_image": [1091.2, 558.3], "tip_source": "model-proposal-checked-by-eye", "contact": "touch", "labeler": "claude-visual-strip"}
+{"type": "frame", "sequence": 1122, "visibility": "visible", "tip_image": [1091.5, 565.3], "tip_source": "model-proposal-checked-by-eye", "contact": "touch", "labeler": "claude-visual-strip"}
 {"type": "frame", "sequence": 1135, "paper_corners": [[690, 190], [1225, 178], [1295, 695], [643, 712]]}
+{"type": "frame", "sequence": 1194, "visibility": "visible", "tip_image": [650.5, 332.3], "tip_source": "model-proposal-checked-by-eye", "contact": "hover", "labeler": "claude-visual-strip"}

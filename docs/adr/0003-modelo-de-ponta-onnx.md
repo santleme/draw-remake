@@ -1,6 +1,6 @@
 # ADR 0003 — Ponta: modelo de heatmap em ONNX Runtime, sem regras por tipo de instrumento
 
-Data: 2026-12-05. Status: experimental (um único vídeo).
+Data: 2026-12-05. Status: experimental (poucos vídeos, avaliação por holdout de gravação).
 
 ## Decisão
 
@@ -18,7 +18,13 @@ habilitado por `-DDRAWREMAKE_ONNXRUNTIME_ROOT=<raiz com include/ e lib/>`.
 
     python3 -m venv .venv
     .venv/bin/pip install -r tools/train/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
-    .venv/bin/python tools/train/train.py --video data/raw/<video> --annotations data/annotations/<video>.jsonl
+    .venv/bin/python tools/train/train.py \
+        --clip data/raw/<videoA.mp4> data/annotations/<videoA>.jsonl \
+        --clip data/raw/<videoB.mp4> data/annotations/<videoB>.jsonl
+
+Cada gravação é um clip com splits, região e negativos no próprio meta do `.jsonl`. Para medir
+generalização em gravação nunca vista, repita `--clip` para ela e passe `--holdout <nome-do-arquivo>`;
+basenames de vídeo precisam ser únicos entre os clips.
 
 Hashes do modelo e das anotações, splits e métricas: `models/tipnet.json`.
 

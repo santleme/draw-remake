@@ -12,7 +12,6 @@ target_sources(drawremake_core
         core/jsonl.cpp
         ink/ink_engine.cpp
         paper/edge_quad_tracker.cpp
-        paper/page_diff_engine.cpp
         paper/paper_tracker.cpp
         render/diagnostic_image_renderer.cpp
         telemetry/telemetry.cpp

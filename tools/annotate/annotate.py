@@ -3,15 +3,21 @@
 
 Keys: click = tip | c = next 4 clicks are paper corners (TL TR BR BL)
       t = touch | h = hover | o = occluded | a = absent | x = clear frame
+      y = accept the model's proposed tip (--propose) | u = jump to next frame without a contact label
       n / p = next / previous sample | q = save and quit
-Existing annotations are loaded so they can be reviewed and corrected.
+t / h / o / a / y advance to the next frame, so contact can be labelled in one keystroke per frame.
+Every frame a person touches gets "human": true; frames that were only proposed carry no such mark
+and never count as reviewed. Existing annotations are loaded so they can be reviewed and corrected.
 """
 import argparse
 import hashlib
 import json
 import os
+import sys
 
 import cv2
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 def load(path):
@@ -29,6 +35,8 @@ def load(path):
 
 
 def save(path, meta, frames):
+    labelled = [f for f in frames.values() if len(f) > 2]
+    meta['reviewed_by_human'] = bool(labelled) and all(f.get('human') for f in labelled)
     temporary = path + '.tmp'
     with open(temporary, 'w', encoding='utf-8') as handle:
         handle.write(json.dumps(meta) + '\n')
@@ -44,6 +52,7 @@ def main():
     parser.add_argument('--output', required=True)
     parser.add_argument('--every', type=int, default=45, help='sample one frame every N (plus annotated ones)')
     parser.add_argument('--scale', type=float, default=0.75, help='display scale')
+    parser.add_argument('--propose', help='ONNX tip model: show its tip/contact guess on unlabelled frames')
     args = parser.parse_args()
 
     capture = cv2.VideoCapture(args.video)
@@ -68,7 +77,20 @@ def main():
         index += 1
     samples = [s for s in samples if s in images]
 
+    proposer = None
+    if args.propose:
+        from proposals import Proposer
+        proposer = Proposer(args.propose, meta.get('region'))
+    proposals = {}
     state = {'position': 0, 'corners': None}
+
+    def advance(step=1):
+        state.update(position=(state['position'] + step) % len(samples), corners=None)
+
+    def proposal(sequence):
+        if proposer and sequence not in proposals:
+            proposals[sequence] = proposer(images[sequence])
+        return proposals.get(sequence)
 
     def record():
         sequence = samples[state['position']]
@@ -85,7 +107,7 @@ def main():
             if len(state['corners']) == 4:
                 record()['paper_corners'] = state['corners']
                 state['corners'] = None
-        meta['reviewed_by_human'] = True
+        record()['human'] = True
 
     cv2.namedWindow('annotate')
     cv2.setMouseCallback('annotate', click)
@@ -96,20 +118,38 @@ def main():
             cv2.drawMarker(view, tuple(map(int, current['tip_image'])), (0, 0, 255), cv2.MARKER_CROSS, 24, 1)
         for corner in current.get('paper_corners', []) + (state['corners'] or []):
             cv2.circle(view, tuple(map(int, corner)), 6, (0, 255, 0), 2)
-        label = f"#{current['sequence']} vis={current.get('visibility')} contact={current.get('contact')}"
+        guess = proposal(current['sequence'])
+        if guess and not current.get('human'):
+            cv2.drawMarker(view, tuple(map(int, guess['tip'])), (0, 255, 255), cv2.MARKER_TILTED_CROSS, 24, 1)
+            cv2.putText(view, f"proposta: ponta {guess['score']:.2f} contato {guess['contact']:.2f} (y aceita)",
+                        (20, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
+        done = [f for f in frames.values() if f.get('human') and f.get('visibility') == 'visible']
+        label = (f"#{current['sequence']} vis={current.get('visibility')} contact={current.get('contact')}"
+                 f" human={bool(current.get('human'))} | touch={sum(f.get('contact') == 'touch' for f in done)}"
+                 f" hover={sum(f.get('contact') == 'hover' for f in done)}")
         cv2.putText(view, label, (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
         cv2.imshow('annotate', cv2.resize(view, None, fx=args.scale, fy=args.scale))
         key = cv2.waitKey(30) & 0xFF
         if key == ord('q'):
             break
         if key in (ord('n'), ord('p')):
-            step = 1 if key == ord('n') else -1
-            state.update(position=(state['position'] + step) % len(samples), corners=None)
+            advance(1 if key == ord('n') else -1)
         elif key in (ord('t'), ord('h')):
-            current['contact'] = 'touch' if key == ord('t') else 'hover'
+            current.update(contact='touch' if key == ord('t') else 'hover', human=True)
+            advance()
         elif key in (ord('o'), ord('a')):
             current['visibility'] = 'occluded' if key == ord('o') else 'absent'
             current.pop('tip_image', None)
+            current['human'] = True
+            advance()
+        elif key == ord('y') and guess:
+            current.update(visibility='visible', tip_image=guess['tip'], human=True)
+            advance()
+        elif key == ord('u'):
+            for _ in samples:
+                advance()
+                if 'contact' not in frames.get(samples[state['position']], {}):
+                    break
         elif key == ord('c'):
             state['corners'] = []
         elif key == ord('x'):

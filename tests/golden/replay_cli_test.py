@@ -82,4 +82,19 @@ assert result.returncode == 0, result.stderr
 rendered_frames = sorted(render_dir.glob('frame_*.png'))
 assert len(rendered_frames) == 6, f'esperava 6 frames renderizados, obteve {len(rendered_frames)}'
 assert all(path.stat().st_size > 1000 for path in rendered_frames)
+commit_dir = workdir / 'commits'
+commit_output = workdir / 'commits.jsonl'
+result = subprocess.run(
+    [args.exe, '--synthetic', '--synthetic-ink', '--synthetic-frames', '400', '--synthetic-contact-end', '150',
+     '--stroke-commits', str(commit_dir), '--output', str(commit_output)],
+    text=True,
+    capture_output=True,
+    check=False,
+)
+assert result.returncode == 0, result.stderr
+commits = [json.loads(line) for line in commit_output.read_text().splitlines() if '"stroke_commit"' in line]
+assert len(commits) == 1, f'um bloco de traços deve fechar exatamente 1 commit, obteve {len(commits)}'
+x1, y1, x2, y2 = commits[0]['bbox_normalized']
+assert 0.0 <= x1 < x2 <= 1.0 and 0.0 <= y1 < y2 <= 1.0
+assert Path(commits[0]['crop']).stat().st_size > 50
 print('replay_cli_golden ok')

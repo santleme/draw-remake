@@ -1,0 +1,5 @@
+# GUI annotation only (opencv-python has the window; the training venv uses headless).
+# python3 -m venv .venv-annotate && .venv-annotate/bin/pip install -r tools/annotate/requirements.txt
+opencv-python==5.1.0.95
+numpy==2.5.5
+onnxruntime==1.32.0

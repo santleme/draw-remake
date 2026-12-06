@@ -10,6 +10,17 @@ struct Point2f {
     float y = 0.0F;
 };
 
+struct NormalizedRect {
+    float x1 = 0.0F;
+    float y1 = 0.0F;
+    float x2 = 0.0F;
+    float y2 = 0.0F;
+
+    [[nodiscard]] bool isValid() const {
+        return x2 > x1 && y2 > y1;
+    }
+};
+
 using Quad = std::array<Point2f, 4>;
 
 struct PaperSize {

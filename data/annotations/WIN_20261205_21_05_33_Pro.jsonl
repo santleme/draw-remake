@@ -1,17 +1,42 @@
-{"type": "meta", "video_sha256": "d2ed449234ba9be632f9fb20422d02f874d38c1489694c0d4ec2159ada34b34c", "width": 1920, "height": 1080, "frames": 1908, "annotator": "antigravity-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 5}
+{"type": "meta", "video_sha256": "d2ed449234ba9be632f9fb20422d02f874d38c1489694c0d4ec2159ada34b34c", "width": 1920, "height": 1080, "frames": 1908, "annotator": "antigravity-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 5, "region": [560, 120, 800, 688]}
 {"type": "frame", "sequence": 50, "visibility": "absent", "contact": "hover", "paper_corners": [[695, 212], [1240, 210], [1288, 741], [628, 741]]}
 {"type": "frame", "sequence": 250, "visibility": "absent", "contact": "hover", "paper_corners": [[695, 212], [1240, 210], [1288, 741], [628, 741]]}
+{"type": "frame", "sequence": 360, "visibility": "visible", "tip_image": [1234.0, 314.4], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 390, "visibility": "visible", "tip_image": [956.6, 515.1], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 396, "visibility": "visible", "contact": "hover", "tip_image": [939.2, 548.6]}
 {"type": "frame", "sequence": 407, "visibility": "visible", "contact": "hover", "tip_image": [1088.8, 545.4]}
+{"type": "frame", "sequence": 420, "visibility": "visible", "tip_image": [1214.5, 514.6], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 434, "visibility": "visible", "contact": "hover", "tip_image": [1283.3, 422.1]}
+{"type": "frame", "sequence": 450, "visibility": "visible", "tip_image": [1267.1, 366.3], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 460, "visibility": "visible", "contact": "hover", "tip_image": [1272.1, 325.7]}
 {"type": "frame", "sequence": 469, "visibility": "visible", "contact": "hover", "tip_image": [1303.3, 275.8]}
 {"type": "frame", "sequence": 479, "visibility": "visible", "contact": "hover", "tip_image": [1306.2, 245.6]}
+{"type": "frame", "sequence": 480, "visibility": "visible", "tip_image": [1308.4, 242.1], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 487, "visibility": "visible", "contact": "hover", "tip_image": [1301.7, 229.3]}
+{"type": "frame", "sequence": 510, "visibility": "visible", "tip_image": [1307.9, 229.1], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 540, "visibility": "visible", "tip_image": [1301.0, 358.1], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 570, "visibility": "visible", "tip_image": [1293.1, 474.3], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 587, "visibility": "visible", "contact": "hover", "tip_image": [1317.8, 507.4]}
+{"type": "frame", "sequence": 600, "visibility": "visible", "tip_image": [1220.1, 502.0], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 630, "visibility": "visible", "tip_image": [990.4, 510.2], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 648, "visibility": "visible", "contact": "hover", "tip_image": [952.3, 513.1]}
+{"type": "frame", "sequence": 690, "visibility": "visible", "tip_image": [796.3, 621.3], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 720, "visibility": "visible", "tip_image": [829.4, 470.0], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 732, "visibility": "visible", "contact": "hover", "tip_image": [843.4, 427.1]}
+{"type": "frame", "sequence": 750, "visibility": "visible", "tip_image": [830.4, 452.1], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 755, "visibility": "visible", "contact": "hover", "tip_image": [838.3, 436.2]}
+{"type": "frame", "sequence": 780, "visibility": "visible", "tip_image": [883.8, 246.4], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 787, "visibility": "visible", "contact": "hover", "tip_image": [904.9, 228.4]}
+{"type": "frame", "sequence": 810, "visibility": "visible", "tip_image": [1100.9, 249.5], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 840, "visibility": "visible", "tip_image": [890.9, 310.3], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 870, "visibility": "visible", "tip_image": [1226.2, 210.2], "contact": "hover", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 1322, "visibility": "visible", "contact": "hover", "tip_image": [961.3, 208.4]}
+{"type": "frame", "sequence": 1722, "visibility": "visible", "tip_image": [1081.1, 487.0], "contact": "touch", "labeler": "claude-visual-strip", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 1740, "visibility": "visible", "tip_image": [1082.4, 426.1], "contact": "touch", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 1746, "visibility": "visible", "tip_image": [1089.9, 446.6], "contact": "touch", "labeler": "claude-visual-strip", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 1752, "visibility": "visible", "tip_image": [1067.3, 444.0], "contact": "touch", "labeler": "claude-visual-strip", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 1760, "visibility": "visible", "tip_image": [1082.4, 478.8], "contact": "touch", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 1776, "visibility": "visible", "tip_image": [1044.7, 493.8], "contact": "touch", "labeler": "claude-visual-strip", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 1780, "visibility": "visible", "tip_image": [997.5, 494.9], "contact": "touch", "labeler": "claude-visual", "tip_source": "model-proposal-checked-by-eye"}
+{"type": "frame", "sequence": 1794, "visibility": "visible", "tip_image": [1003.7, 406.0], "contact": "touch", "labeler": "claude-visual-strip", "tip_source": "model-proposal-checked-by-eye"}
 {"type": "frame", "sequence": 1816, "visibility": "visible", "contact": "hover", "tip_image": [1276.2, 226.2]}

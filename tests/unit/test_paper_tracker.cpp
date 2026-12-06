@@ -5,15 +5,11 @@
 
 #include "capture/synthetic_frame_source.hpp"
 #include "core/frame.hpp"
-#include "paper/page_diff_engine.hpp"
 #include "paper/paper_tracker.hpp"
 
 namespace {
 
 using drawremake::FramePacket;
-using drawremake::PageActionState;
-using drawremake::PageDiffConfig;
-using drawremake::PageDiffEngine;
 using drawremake::PaperState;
 using drawremake::PaperStatus;
 using drawremake::PaperTracker;
@@ -219,46 +215,4 @@ TEST(PaperEdgeTrackingTest, DegradesThenLosesWithoutEvidenceAndReacquires) {
     const auto reacquired = tracker.update(makeSheetFrame(5, 0, 0));
     EXPECT_EQ(reacquired.status, PaperStatus::Locked);
     EXPECT_TRUE(reacquired.image_to_normalized.has_value());
-}
-
-TEST(PaperPageDiffIntegrationTest, SheetMotionDuringTrackingGapDoesNotCommitAfterVerifiedReacquisition) {
-    auto tracker = makeCalibratedTracker();
-    PageDiffConfig diff_config;
-    diff_config.rectified_width = 320;
-    diff_config.rectified_height = 452;
-    diff_config.init_stable_frames = 2;
-    diff_config.settle_frames = 3;
-    diff_config.min_component_pixels = 20;
-    diff_config.merge_dilation_px = 8;
-    PageDiffEngine engine(diff_config);
-    std::uint64_t sequence = 1;
-
-    for (int i = 0; i < 3; ++i) {
-        const auto frame = makeSheetFrame(sequence++, 0, 0);
-        const auto paper = tracker.update(frame);
-        ASSERT_EQ(paper.status, PaperStatus::Locked);
-        ASSERT_TRUE(paper.image_to_normalized.has_value());
-        const auto update = engine.update(frame, paper);
-        EXPECT_TRUE(update.events.empty());
-    }
-
-    for (int i = 0; i < 2; ++i) {
-        const auto frame = makeUniformDarkFrame(sequence++);
-        const auto paper = tracker.update(frame);
-        EXPECT_EQ(paper.status, PaperStatus::Degraded);
-        EXPECT_FALSE(paper.image_to_normalized.has_value());
-        const auto update = engine.update(frame, paper);
-        EXPECT_EQ(update.state, PageActionState::PageMoved);
-        EXPECT_TRUE(update.events.empty());
-    }
-
-    bool reacquired = false;
-    for (int i = 0; i < 8; ++i) {
-        const auto frame = makeSheetFrame(sequence++, 8, 5);
-        const auto paper = tracker.update(frame);
-        reacquired = reacquired || (paper.status == PaperStatus::Locked && paper.image_to_normalized.has_value());
-        const auto update = engine.update(frame, paper);
-        EXPECT_TRUE(update.events.empty());
-    }
-    EXPECT_TRUE(reacquired);
 }

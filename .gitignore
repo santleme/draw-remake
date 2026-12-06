@@ -16,6 +16,7 @@ tests/fixtures/large/
 
 # Python tooling
 .venv/
+.venv-annotate/
 __pycache__/
 *.py[cod]
 .pytest_cache/

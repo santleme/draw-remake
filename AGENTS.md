@@ -4,10 +4,14 @@ Este arquivo orienta qualquer agente que trabalhe neste repositório. Leia `VISI
 
 ## 0. Filosofia de engenharia (estilo TinyGrad / OpenPilot)
 
-- **Compacto de verdade:** o valor do sistema está em ser minúsculo, rápido, direto e legível — nunca em empilhar camadas, abstrações vazias ou castelos de heurísticas frágeis.
-- **Aprendizado sobre heurística:** quando um problema visual (ponta da caneta, contato `hover`/`touch`, oclusão) exige dezenas de limiares manuais de cor/saturação/tamanho que quebram com iluminação ou mão diferente, **não empilhe mais heurísticas**. Resolva no modelo pequeno (< 100k parâmetros, < 400 KB ONNX, 60+ FPS em CPU) alimentado por dados reais rotulados.
-- **Menos código, mais sinal:** se uma peça nova não melhora uma métrica real no vídeo gravado, delete ou simplifique. Cada arquivo e cada canal de saída precisa justificar sua existência em número.
-- **Iteração rápida em GPU sob demanda:** para treinar modelos pequenos, use diretamente `kaggle` CLI ou `colab` CLI (lendo logs e erros diretamente) em vez de construir infraestrutura pesada de MLOps.
+- **Compacto de verdade:** o valor do sistema está em ser minúsculo, rápido, direto e legível — nunca em empilhar camadas, abstrações vazias, wrappers ou castelos de heurísticas frágeis.
+- **Aprendizado sobre heurística:** quando um problema visual (ponta da caneta, contato `hover`/`touch`, oclusão) exige limiares manuais de cor/saturação/tamanho que quebram com iluminação ou mão diferente, **não empilhe mais heurísticas**. Resolva no modelo pequeno (< 100k parâmetros, < 400 KB ONNX, 60+ FPS em CPU) alimentado por dados reais limpos e rotulados.
+- **Menos código, mais sinal:** cada arquivo, canal de saída e truque de pré-processamento precisa se pagar em métrica real em vídeo **nunca visto no treino** (`--holdout`). Se empatar ou não melhorar número real, **delete**.
+- **Iteração rápida em GPU sob demanda (receita Kaggle sem `QUEUED`):** use diretamente `kaggle` CLI ou `colab` CLI (lendo logs e erros diretamente) em vez de construir infraestrutura pesada de MLOps. Ao lançar no Kaggle:
+  1. Se atualizou um dataset, aguarde `kaggle datasets status <owner>/<slug>` retornar `ready` **antes** de dar `kaggle kernels push` — enviar o kernel enquanto o dataset ainda está sendo criado trava o worker em `QUEUED`.
+  2. Especifique sempre o acelerador: `--accelerator NvidiaTeslaT4` no `kaggle kernels push` (ou `"machine_shape": "NvidiaTeslaT4"` no `kernel-metadata.json`) — `enable_gpu: true` sozinho envia `machine_shape` vazio e o kernel pode ficar `QUEUED` indefinidamente.
+  3. **Reutilize sempre o mesmo slug de kernel** (`guzzbr/drawremake-tipnet-train`) em vez de criar slugs novos (`-a2`, `-b`, etc.): o Kaggle limita a **2 sessões GPU em batch simultâneas** por conta (`Maximum batch GPU session count of 2 reached`). Antes de subir, cheque `kaggle kernels status <slug>` para confirmar que não há 2 sessões presas.
+  4. No `DataLoader`, limite workers a `min(4, os.cpu_count() or 2)` com `pin_memory=(device.type == 'cuda')` e `persistent_workers=True` para não travar nos 4 vCPUs do Kaggle.
 
 ## 1. Arquitetura escolhida
 

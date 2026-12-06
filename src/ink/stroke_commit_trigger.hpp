@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "core/frame.hpp"
+#include "core/geometry.hpp"
 #include "ink/ink_engine.hpp"
-#include "paper/page_diff_engine.hpp"
 #include "tracking/pen_tracker.hpp"
 
 namespace drawremake {

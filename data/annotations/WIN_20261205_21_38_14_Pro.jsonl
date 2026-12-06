@@ -1,10 +1,1 @@
-{"type": "meta", "video_sha256": "2e0f19d36d8cfc1ac1886f235875f52a82ec51b8294c8f1142a9718576cd6fb9", "width": 1280, "height": 720, "frames": 1860, "annotator": "antigravity-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 10}
-{"type": "frame", "sequence": 60, "visibility": "absent", "contact": "hover"}
-{"type": "frame", "sequence": 120, "visibility": "absent", "contact": "hover"}
-{"type": "frame", "sequence": 1500, "visibility": "absent", "contact": "hover"}
-{"type": "frame", "sequence": 480, "visibility": "visible", "contact": "touch", "tip_image": [380.0, 415.0]}
-{"type": "frame", "sequence": 600, "visibility": "visible", "contact": "touch", "tip_image": [382.0, 468.0]}
-{"type": "frame", "sequence": 720, "visibility": "visible", "contact": "touch", "tip_image": [278.0, 452.0]}
-{"type": "frame", "sequence": 840, "visibility": "visible", "contact": "touch", "tip_image": [362.0, 405.0]}
-{"type": "frame", "sequence": 1020, "visibility": "visible", "contact": "touch", "tip_image": [685.0, 598.0]}
-{"type": "frame", "sequence": 1080, "visibility": "visible", "contact": "touch", "tip_image": [730.0, 588.0]}
+{"type": "meta", "video_sha256": "2e0f19d36d8cfc1ac1886f235875f52a82ec51b8294c8f1142a9718576cd6fb9", "width": 1280, "height": 720, "frames": 1860, "annotator": "antigravity-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 10, "negative_ranges": [[0, 70], [150, 150]], "region": [0, 0, 1280, 720], "notes": "no tip labels: pen tip hidden by hand; negative_ranges are verified pen-free frames"}

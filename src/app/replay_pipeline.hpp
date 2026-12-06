@@ -2,17 +2,16 @@
 
 #include <cstdint>
 #include <functional>
-
 #include <string>
 
 #include "capture/frame_source.hpp"
 #include "core/jsonl.hpp"
-#include "paper/page_diff_engine.hpp"
 #include "paper/paper_tracker.hpp"
 #include "telemetry/telemetry.hpp"
 #include "tracking/pen_tracker.hpp"
 #include "contact/contact_classifier.hpp"
 #include "ink/ink_engine.hpp"
+#include "ink/stroke_commit_trigger.hpp"
 
 namespace drawremake {
 
@@ -34,10 +33,11 @@ struct ReplayModules {
     ContactEvidenceExtractor* contact_evidence = nullptr;
     ContactClassifier* contact_classifier = nullptr;
     InkEngine* ink = nullptr;
-    PageDiffEngine* page_diff = nullptr;
-    std::function<void(const PageDiffEvent&, std::string& after_crop_path, std::string& before_crop_path)>
-        page_diff_crop_exporter;
     std::function<void(const ReplayFrameSnapshot&)> frame_observer;
+    // Sistema 1 -> Sistema 2: one event per finished block of strokes. The callback returns the path of the
+    // rectified crop it saved ("" when none), which is recorded on the JSONL line.
+    StrokeCommitTrigger* commit_trigger = nullptr;
+    std::function<std::string(const StrokeCommitEvent&, const ReplayFrameSnapshot&)> commit_crop;
 };
 
 struct ReplaySummary {
@@ -56,7 +56,7 @@ struct ReplaySummary {
     std::uint64_t contact_touch = 0;
     std::uint64_t contact_uncertain = 0;
     std::uint64_t ink_points_committed = 0;
-    std::uint64_t page_diff_events = 0;
+    std::uint64_t stroke_commits = 0;
 };
 
 ReplaySummary runReplay(FrameSource& source,

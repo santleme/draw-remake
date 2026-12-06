@@ -1,6 +1,6 @@
 # ADR 0002 — Sistema 1 local de diff persistente e gatilho de commit na folha
 
-- **Status:** Aceito (implementação inicial em `src/paper/page_diff_engine.*`)
+- **Status:** Substituído por `src/ink/stroke_commit_trigger.hpp` (implementação clássica `PageDiffEngine` removida por gerar falsos positivos em mão parada no vídeo real; vide `AGENTS.md §0`)
 - **Data:** 2026-12-05
 - **Contexto:** Arquitetura Sistema 1 (local, 30–60 FPS, CPU-only) → Sistema 2 (VLM grande sob demanda).
 

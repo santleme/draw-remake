@@ -67,4 +67,19 @@ TEST(JsonlWriterTest, EscapesStringValues) {
 d)"), "a\\\"b\\\\c\\nd");
 }
 
+TEST(JsonlWriterTest, EscapesStrokeCommitCropPath) {
+    drawremake::StrokeCommitEvent commit;
+    commit.commit_id = 2;
+    commit.sequence = 42;
+    commit.timestamp_ns = 123'456'789;
+    commit.bbox_normalized = {0.1F, 0.2F, 0.3F, 0.4F};
+    commit.point_count = 7;
+
+    std::ostringstream output;
+    JsonlWriter writer(output);
+    writer.writeStrokeCommit(commit, R"(commits/a"b\c.png)");
+
+    EXPECT_NE(output.str().find(R"("crop":"commits/a\"b\\c.png")"), std::string::npos);
+}
+
 }  // namespace

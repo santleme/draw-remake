@@ -10,7 +10,6 @@ add_executable(drawremake_unit_tests
     unit/test_jsonl.cpp
     unit/test_model_pen_tracker.cpp
     unit/test_one_euro_filter.cpp
-    unit/test_page_diff_engine.cpp
     unit/test_paper_tracker.cpp
     unit/test_pen_tracker.cpp
     unit/test_replay_pipeline.cpp

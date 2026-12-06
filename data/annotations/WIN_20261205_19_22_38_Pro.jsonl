@@ -1,4 +1,4 @@
-{"type": "meta", "video_sha256": "6c247a7bbf61113a4b7753d44cbe69c6f10da6562e75ef7eaf718257203c2028", "width": 1920, "height": 1080, "frames": 1208, "annotator": "claude-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 8, "estimated_corner_uncertainty_px": 8}
+{"type": "meta", "video_sha256": "6c247a7bbf61113a4b7753d44cbe69c6f10da6562e75ef7eaf718257203c2028", "width": 1920, "height": 1080, "frames": 1208, "annotator": "claude-visual", "reviewed_by_human": false, "estimated_tip_uncertainty_px": 8, "estimated_corner_uncertainty_px": 8, "splits": {"train": [[0, 465], [670, 760]], "val": [[466, 590]], "test": [[900, 1055]]}, "negative_ranges": [[105, 135]], "region": [560, 120, 800, 688]}
 {"type": "frame", "sequence": 100, "visibility": "absent", "contact": "hover", "paper_corners": [[695, 212], [1240, 210], [1288, 741], [628, 741]]}
 {"type": "frame", "sequence": 172, "visibility": "visible", "tip_image": [1256.5, 619.5]}
 {"type": "frame", "sequence": 180, "visibility": "visible", "tip_image": [1211.0, 653.5]}

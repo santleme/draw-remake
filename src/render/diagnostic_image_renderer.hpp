@@ -28,4 +28,9 @@ private:
     std::uint64_t frames_written_ = 0;
 };
 
+// Warps the sheet region of a committed block through the paper homography and saves it as PNG;
+// returns the file path, or "" when the sheet is not locked or the write fails.
+std::string saveRectifiedCrop(const std::string& directory, const StrokeCommitEvent& commit,
+                              const ReplayFrameSnapshot& snapshot);
+
 }  // namespace drawremake

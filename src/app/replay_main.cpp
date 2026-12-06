@@ -8,7 +8,6 @@
 #include "capture/synthetic_frame_source.hpp"
 #include "capture/video_file_frame_source.hpp"
 #include "core/jsonl.hpp"
-#include "paper/page_diff_engine.hpp"
 #include "paper/paper_tracker.hpp"
 #include "telemetry/telemetry.hpp"
 #include "tracking/pen_tracker.hpp"
@@ -21,6 +20,7 @@
 #include "contact/shadow_contact_evidence.hpp"
 #include "ink/ink_engine.hpp"
 #include "render/diagnostic_image_renderer.hpp"
+#include "ink/stroke_commit_trigger.hpp"
 
 namespace {
 
@@ -38,9 +38,8 @@ void printUsage(const char* program) {
               << "  --pen-model PATH    rastreia a ponta com o modelo ONNX\n"
               << "  --pen-min-score S   score mínimo para declarar a ponta visível\n"
               << "  --model-contact     usa a saída neural contact do modelo ONNX no ContactClassifier\n"
-              << "  --pen-tip X Y         aquisição assistida da ponta em coordenadas normalizadas\n"
-              << "  --page-diff           emite eventos de diff persistente na folha (Sistema 1)\n"
-              << "  --page-diff-crops-dir DIR  salva recortes PNG before/after dos commits em DIR\n";
+              << "  --stroke-commits DIR  emite 1 evento stroke_commit por bloco de traços e salva o recorte retificado\n"
+              << "  --pen-tip X Y         aquisição assistida da ponta em coordenadas normalizadas\n";
 }
 
 int parseInt(const char* value, const char* name) {
@@ -58,6 +57,7 @@ int main(int argc, char** argv) {
     std::string input_path;
     std::string output_path;
     std::string render_debug_path;
+    std::string stroke_commits_dir;
     int max_frames = 0;
     int synthetic_frames = 120;
     bool realtime = false;
@@ -77,8 +77,6 @@ int main(int argc, char** argv) {
     float paper_corners[8]{};
     float pen_tip_x = 0.0F;
     float pen_tip_y = 0.0F;
-    bool enable_page_diff = false;
-    std::string page_diff_crops_dir;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -91,6 +89,8 @@ int main(int argc, char** argv) {
                 output_path = argv[++i];
             } else if (arg == "--render-debug" && i + 1 < argc) {
                 render_debug_path = argv[++i];
+            } else if (arg == "--stroke-commits" && i + 1 < argc) {
+                stroke_commits_dir = argv[++i];
             } else if (arg == "--frames" && i + 1 < argc) {
                 max_frames = parseInt(argv[++i], "--frames");
             } else if (arg == "--synthetic-frames" && i + 1 < argc) {
@@ -131,11 +131,6 @@ int main(int argc, char** argv) {
                 automatic_pen = false;
             } else if (arg == "--realtime") {
                 realtime = true;
-            } else if (arg == "--page-diff") {
-                enable_page_diff = true;
-            } else if (arg == "--page-diff-crops-dir" && i + 1 < argc) {
-                enable_page_diff = true;
-                page_diff_crops_dir = argv[++i];
             } else if (arg == "--help") {
                 printUsage(argv[0]);
                 return 0;
@@ -255,33 +250,16 @@ int main(int argc, char** argv) {
             modules.contact_classifier = &contact_classifier;
             modules.ink = &ink;
         }
-        std::unique_ptr<drawremake::PageDiffEngine> page_diff_engine;
-        if (enable_page_diff) {
-            drawremake::PageDiffConfig diff_config;
-            diff_config.include_crops = !page_diff_crops_dir.empty();
-            page_diff_engine = std::make_unique<drawremake::PageDiffEngine>(diff_config);
-            modules.page_diff = page_diff_engine.get();
-            if (!page_diff_crops_dir.empty()) {
-                std::filesystem::create_directories(page_diff_crops_dir);
-                modules.page_diff_crop_exporter =
-                    [crops_dir = std::filesystem::path(page_diff_crops_dir)](const drawremake::PageDiffEvent& event,
-                                                                             std::string& after_path,
-                                                                             std::string& before_path) {
-                        const std::string prefix = "event_" + std::to_string(event.event_id);
-                        if (event.after_crop.isValid()) {
-                            const auto p = crops_dir / (prefix + "_after.png");
-                            if (drawremake::savePageCropPng(event.after_crop, p.string())) {
-                                after_path = p.string();
-                            }
-                        }
-                        if (event.before_crop.isValid()) {
-                            const auto p = crops_dir / (prefix + "_before.png");
-                            if (drawremake::savePageCropPng(event.before_crop, p.string())) {
-                                before_path = p.string();
-                            }
-                        }
-                    };
-            }
+        drawremake::StrokeCommitTrigger commit_trigger;
+        if (!stroke_commits_dir.empty() && modules.ink != nullptr) {
+            std::filesystem::create_directories(stroke_commits_dir);
+            modules.commit_trigger = &commit_trigger;
+            modules.commit_crop = [&stroke_commits_dir](const drawremake::StrokeCommitEvent& commit,
+                                                        const drawremake::ReplayFrameSnapshot& snapshot) {
+                return drawremake::saveRectifiedCrop(stroke_commits_dir, commit, snapshot);
+            };
+        } else if (!stroke_commits_dir.empty()) {
+            throw std::runtime_error("--stroke-commits requer --model-contact ou --visual-contact");
         }
         std::unique_ptr<drawremake::DiagnosticImageRenderer> diagnostic_renderer;
         if (!render_debug_path.empty()) {
@@ -301,11 +279,7 @@ int main(int argc, char** argv) {
                   << " degraded=" << summary.paper_degraded << " lost=" << summary.paper_lost
                   << " pen_tracking=" << summary.pen_tracking << " pen_coasting=" << summary.pen_coasting
                   << " pen_lost=" << summary.pen_lost << " contact_touch=" << summary.contact_touch
-                  << " contact_uncertain=" << summary.contact_uncertain << " ink_points=" << summary.ink_points_committed;
-        if (enable_page_diff) {
-            std::cerr << " page_diff_events=" << summary.page_diff_events;
-        }
-        std::cerr << '\n';
+                  << " contact_uncertain=" << summary.contact_uncertain << " ink_points=" << summary.ink_points_committed << '\n';
         return summary.frames_read > 0 ? 0 : 1;
     } catch (const std::exception& error) {
         std::cerr << "erro: " << error.what() << '\n';

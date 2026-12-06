@@ -57,6 +57,9 @@ struct PenTrackerConfig {
     float one_euro_derivative_cutoff_hz = 1.0F;
     int axis_radius_px = 20;
     float axis_smoothing = 0.35F;
+    // Used only until the first timestamp delta is observed (a 30 FPS webcam is the target,
+    // not the 60 Hz reference rig). Real timing comes from FramePacket::timestamp_ns.
+    float nominal_fps = 30.0F;
 };
 
 // Anything that turns frames into honest tip observations.
@@ -71,7 +74,8 @@ public:
     PenTracker() : PenTracker(PenTrackerConfig{}) {}
     explicit PenTracker(PenTrackerConfig config)
         : config_(config),
-          output_filter_(config.one_euro_min_cutoff_hz, config.one_euro_beta, config.one_euro_derivative_cutoff_hz) {}
+          output_filter_(config.one_euro_min_cutoff_hz, config.one_euro_beta, config.one_euro_derivative_cutoff_hz),
+          last_dt_seconds_(1.0 / static_cast<double>(config.nominal_fps > 1.0F ? config.nominal_fps : 30.0F)) {}
 
     [[nodiscard]] PenObservation update(const FramePacket& frame, const PaperState& paper) override;
 
@@ -90,6 +94,7 @@ private:
     SimplePenDetector detector_;
     std::optional<Point2f> axis_image_;
     float axis_confidence_ = 0.0F;
+    double last_dt_seconds_ = 1.0 / 30.0;
 };
 
 }  // namespace drawremake

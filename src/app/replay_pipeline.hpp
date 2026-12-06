@@ -43,6 +43,9 @@ struct ReplayModules {
 struct ReplaySummary {
     std::uint64_t frames_read = 0;
     std::uint64_t frames_valid = 0;
+    // Media time covered by the frames actually consumed, so callers can report an honest
+    // effective FPS without assuming either 30 or 60 Hz.
+    TimestampNs media_duration_ns = 0;
     std::uint64_t paper_lost = 0;
     std::uint64_t paper_detecting = 0;
     std::uint64_t paper_locked = 0;

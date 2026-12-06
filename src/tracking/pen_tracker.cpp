@@ -1,5 +1,7 @@
 #include "tracking/pen_tracker.hpp"
 
+#include "core/frame_view.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -7,25 +9,6 @@
 
 namespace drawremake {
 namespace {
-
-cv::Mat frameView(const FramePacket& frame) {
-    const int type = frame.format == PixelFormat::Gray8 ? CV_8UC1 : CV_8UC3;
-    return {frame.height, frame.width, type, const_cast<std::byte*>(frame.data()),
-            static_cast<std::size_t>(frame.stride_bytes)};
-}
-
-cv::Mat grayImage(const FramePacket& frame) {
-    const cv::Mat view = frameView(frame);
-    cv::Mat gray;
-    if (frame.format == PixelFormat::Gray8) {
-        gray = view;
-    } else if (frame.format == PixelFormat::Bgr8) {
-        cv::cvtColor(view, gray, cv::COLOR_BGR2GRAY);
-    } else {
-        cv::cvtColor(view, gray, cv::COLOR_RGB2GRAY);
-    }
-    return gray;
-}
 
 bool extractTemplate(const cv::Mat& gray,
                      const Point2f& center,
@@ -350,7 +333,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
         return observation;
     }
 
-    const cv::Mat gray = grayImage(frame);
+    const cv::Mat gray = grayView(frame);
     if (!initialized_) {
         if (!paper.image_to_normalized.has_value()) {
             return observation;
@@ -408,7 +391,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
 
         observation.status = automatically_acquired ? PenTrackingState::Acquiring : PenTrackingState::Tracking;
         output_filter_.reset();
-        const Point2f filtered_initial = output_filter_.filter(*initial_tip, 1.0 / 60.0);
+        const Point2f filtered_initial = output_filter_.filter(*initial_tip, last_dt_seconds_);
         observation.tip_image = filtered_initial;
         observation.tip_image_raw = *initial_tip;
         observation.tip_normalized = initial_normalized;
@@ -421,6 +404,9 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
     }
 
     const double dt_seconds = std::min(0.1, frameDeltaSeconds(frame.timestamp_ns, last_timestamp_ns_));
+    if (dt_seconds > 1.0e-4) {
+        last_dt_seconds_ = dt_seconds;
+    }
     Point2f predicted = last_tip_image_;
     if (dt_seconds > 0.0) {
         predicted.x += velocity_px_per_second_.x * static_cast<float>(dt_seconds);
@@ -452,7 +438,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
 
         Point2f output_center = match.center;
         if (config_.smoothing_enabled) {
-            output_center = output_filter_.filter(match.center, dt_seconds > 1.0e-6 ? dt_seconds : 1.0 / 60.0);
+            output_center = output_filter_.filter(match.center, dt_seconds > 1.0e-6 ? dt_seconds : last_dt_seconds_);
         }
 
         observation.status = PenTrackingState::Tracking;
@@ -481,7 +467,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
         if (acquireFromDetection(frame, gray, paper, config_, detector_, redetected_template, redetected_width,
                                  redetected_height, redetected_tip, redetected_axis, redetected_confidence)) {
             const float speed = std::hypot(velocity_px_per_second_.x, velocity_px_per_second_.y);
-            const float occlusion_seconds = static_cast<float>(coast_frames_) / 60.0F;
+            const float occlusion_seconds = static_cast<float>(static_cast<double>(coast_frames_) * last_dt_seconds_);
             const float allowed_jump = std::min(config_.max_reacquisition_jump_px,
                                                 42.0F + speed * occlusion_seconds + 8.0F * static_cast<float>(coast_frames_));
             const float jump = std::min(std::hypot(redetected_tip.x - predicted.x, redetected_tip.y - predicted.y),
@@ -504,7 +490,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
             axis_confidence_ = 0.75F;
             updateAxisEstimate(gray, redetected_tip, config_, axis_image_, axis_confidence_);
             output_filter_.reset();
-            const Point2f filtered = output_filter_.filter(redetected_tip, 1.0 / 60.0);
+            const Point2f filtered = output_filter_.filter(redetected_tip, last_dt_seconds_);
             observation.status = PenTrackingState::Acquiring;
             observation.tip_image = filtered;
             observation.tip_image_raw = redetected_tip;

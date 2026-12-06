@@ -4,20 +4,10 @@
 #include <cmath>
 #include <opencv2/imgproc.hpp>
 
+#include "core/frame_view.hpp"
+
 namespace drawremake {
 namespace {
-
-cv::Mat grayscale(const FramePacket& frame) {
-    const int type = frame.format == PixelFormat::Gray8 ? CV_8UC1 : CV_8UC3;
-    const cv::Mat view(frame.height, frame.width, type, const_cast<std::byte*>(frame.data()),
-                       static_cast<std::size_t>(frame.stride_bytes));
-    if (frame.format == PixelFormat::Gray8) {
-        return view.clone();
-    }
-    cv::Mat gray;
-    cv::cvtColor(view, gray, frame.format == PixelFormat::Bgr8 ? cv::COLOR_BGR2GRAY : cv::COLOR_RGB2GRAY);
-    return gray;
-}
 
 float shadowBandResponseNear(const cv::Mat& gray, const Point2f& center, const int radius, const float dark_floor,
                              const float light_ceiling) {
@@ -63,7 +53,7 @@ ContactFeatures ShadowContactEvidenceExtractor::extract(const FramePacket& frame
     }
     const Point2f direction{config_.shadow_direction_image.x / direction_length,
                             config_.shadow_direction_image.y / direction_length};
-    const cv::Mat gray = grayscale(frame);
+    const cv::Mat gray = grayView(frame);
     float response_sum = 0.0F;
     int valid_samples = 0;
     float previous_response = 0.0F;

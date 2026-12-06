@@ -8,6 +8,7 @@
 #include "capture/video_file_frame_source.hpp"
 #include "core/jsonl.hpp"
 #include "paper/paper_tracker.hpp"
+#include "telemetry/process_stats.hpp"
 #include "telemetry/telemetry.hpp"
 #include "tracking/pen_tracker.hpp"
 #include "tracking/model_pen_tracker.hpp"
@@ -18,12 +19,14 @@
 #include "contact/ink_trail_contact_evidence.hpp"
 #include "contact/shadow_contact_evidence.hpp"
 #include "ink/ink_engine.hpp"
+#include "render/diagnostic_image_renderer.hpp"
 
 namespace {
 
 void printUsage(const char* program) {
     std::cerr << "uso: " << program << " [--frames N] [--width N] [--height N] [--input PATH]\n"
-              << "       [--track-paper-corners X1 Y1 .. X4 Y4] [--pen-model PATH] [--pen-min-score S]\n";
+              << "       [--track-paper-corners X1 Y1 .. X4 Y4] [--pen-model PATH] [--pen-min-score S]\n"
+              << "       [--render-dir DIR]  escreve frames de diagnóstico para medir o estágio de render\n";
 }
 
 int parseInt(const char* value, const char* name) {
@@ -54,6 +57,7 @@ int main(int argc, char** argv) {
     bool assisted_pen_tip = false;
     bool visual_contact = false;
     std::optional<drawremake::Quad> calibrated_corners;
+    std::string render_dir;
     float pen_tip_x = 0.0F;
     float pen_tip_y = 0.0F;
 
@@ -80,6 +84,8 @@ int main(int argc, char** argv) {
                 track_pen = true;
             } else if (arg == "--pen-min-score" && i + 1 < argc) {
                 model_min_score = std::stof(argv[++i]);
+            } else if (arg == "--render-dir" && i + 1 < argc) {
+                render_dir = argv[++i];
             } else if (arg == "--visual-contact") {
                 visual_contact = true;
             } else if (arg == "--pen-tip" && i + 2 < argc) {
@@ -156,7 +162,17 @@ int main(int argc, char** argv) {
         if (model_tracker != nullptr) {
             observer = model_tracker.get();
         }
+        std::unique_ptr<drawremake::DiagnosticImageRenderer> diagnostic_renderer;
+        if (!render_dir.empty()) {
+            diagnostic_renderer = std::make_unique<drawremake::DiagnosticImageRenderer>(
+                drawremake::DiagnosticImageRendererConfig{render_dir});
+        }
         drawremake::ReplayModules modules{.pen = observer};
+        if (diagnostic_renderer != nullptr) {
+            modules.frame_observer = [&diagnostic_renderer](const drawremake::ReplayFrameSnapshot& snapshot) {
+                diagnostic_renderer->render(snapshot);
+            };
+        }
         if (visual_contact && observer != nullptr) {
             modules.contact_evidence = &contact_evidence;
             modules.contact_classifier = &contact_classifier;
@@ -164,17 +180,38 @@ int main(int argc, char** argv) {
         }
         drawremake::ReplayOptions options;
         options.max_frames = frames;
+        const auto baseline_rss = drawremake::residentSetSizeBytes();
         const auto summary = runReplay(*source, tracker, telemetry, writer, options, modules);
+        const auto final_rss = drawremake::residentSetSizeBytes();
+
+        const double effective_fps_value =
+            summary.media_duration_ns > 0
+                ? static_cast<double>(summary.frames_read) * 1.0e9 / static_cast<double>(summary.media_duration_ns)
+                : 0.0;
+        // Frames the source handed over that failed validation. Real queue drops need the bounded
+        // capture queue described in AGENTS.md section 4, which does not exist yet: reporting this
+        // as "drops" would overstate what is actually measured.
+        const std::uint64_t frames_invalid =
+            summary.frames_read > summary.frames_valid ? summary.frames_read - summary.frames_valid : 0U;
 
         std::cout << std::fixed;
         std::cout << "{\n  \"frames_read\":" << summary.frames_read << ",\n"
                   << "  \"frames_valid\":" << summary.frames_valid << ",\n"
+                  << "  \"frames_invalid\":" << frames_invalid << ",\n"
                   << "  \"paper_locked\":" << summary.paper_locked << ",\n"
-                  << "  \"stages\":{\n";
+                  << "  \"media_duration_ns\":" << summary.media_duration_ns << ",\n"
+                  << "  \"effective_fps\":" << effective_fps_value << ",\n"
+                  << "  \"rss_bytes\":";
+        std::cout << (final_rss.has_value() ? std::to_string(*final_rss) : std::string("null"));
+        std::cout << ",\n  \"rss_start_bytes\":";
+        std::cout << (baseline_rss.has_value() ? std::to_string(*baseline_rss) : std::string("null"));
+        std::cout << ",\n  \"stages\":{\n";
+        printStage("capture", telemetry.stats(drawremake::Stage::Capture), true);
         printStage("paper", telemetry.stats(drawremake::Stage::Paper), true);
         printStage("tracking", telemetry.stats(drawremake::Stage::Tracking), true);
         printStage("contact", telemetry.stats(drawremake::Stage::Contact), true);
         printStage("ink", telemetry.stats(drawremake::Stage::Ink), true);
+        printStage("render", telemetry.stats(drawremake::Stage::Render), true);
         printStage("total", telemetry.stats(drawremake::Stage::Total), false);
         std::cout << "  }\n}\n";
         return summary.frames_read > 0 ? 0 : 1;

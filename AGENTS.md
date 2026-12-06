@@ -89,6 +89,8 @@ Os módulos são profundos: interfaces pequenas, implementação complexa escond
 - Estado de tracking: `lost`, `acquiring`, `tracking`, `coasting`, `occluded`.
 - Estado de contato: `hover`, `touch`, `uncertain`.
 - Toda saída offline relevante é JSONL determinística: uma linha por frame/amostra, com timestamps, coordenadas, estados, confianças e tempos por estágio.
+- JSON não representa `NaN`/`inf`. Campos numéricos não finitos saem como `null` (`src/core/json_value.hpp`); um homografia degenerada nunca deve corromper a linha inteira.
+- Identidade de canto da folha é temporal, não heurística: `orderQuadCorners` (`src/core/corner_ordering.hpp`) ancora a ordem no frame anterior. Um caderno girado 30–45° não pode trocar TL/TR/BR/BL em silêncio.
 
 ## 4. Concorrência e regras de tempo real
 
@@ -123,7 +125,7 @@ Valores medidos em build `release`, 1280×720 a 60 fps, CPU-only:
 | **total de visão** | **8,0 ms** |
 | renderização, excluindo vsync | 3,0 ms |
 
-O p99 total de visão deve ficar abaixo de 12 ms. Se um estágio estourar o orçamento, otimize o estágio ou reduza explicitamente o modo de operação; não compense descartando medições.
+O p99 total de visão deve ficar abaixo de 12 ms. O report de `drawremake_perf` tem de conter todos os estágios acima; estágio sem instrumentação é dívida declarada, não orçamento cumprido. Se um estágio estourar o orçamento, otimize o estágio ou reduza explicitamente o modo de operação; não compense descartando medições.
 
 Meta adicional: RAM estável abaixo de 300 MB no MVP de referência e uso sustentado de no máximo 2 núcleos físicos em CPU comum. Estas são metas de engenharia; o requisito obrigatório é ausência de crescimento não explicado durante 10 minutos.
 
@@ -176,7 +178,7 @@ No WSL, `/dev/video*` pode não existir. Isso é limitação do ambiente, não d
 - **Unit:** funções puras de geometria, filtros, histerese, homografia e estado.
 - **Golden:** vídeo/fixture curto produz JSONL e overlays comparáveis a uma saída de referência.
 - **Fault injection:** blur, ruído, sombra, exposição variável, oclusão artificial, perda de frames e deslocamento leve da folha.
-- **Performance:** `drawremake_perf` executa fixtures em release e reporta p50/p95/p99 por estágio, FPS efetivo, drops, memória e inferências por segundo.
+- **Performance:** `drawremake_perf` executa fixtures em release e reporta p50/p95/p99 por estágio (capture, paper, tracking, contact, ink, render, total), FPS efetivo derivado dos timestamps de mídia, frames inválidos, RSS inicial e final. `tests/perf/perf_cli_test.py` falha o CI quando um p95 estoura o orçamento da seção 4. Inferências por segundo, descarte de fila e growth de memória em sessão longa ainda não são medidos; declarar isso em vez de assumir.
 - **Replay:** `drawremake_replay` é determinístico: mesma entrada + mesma configuração + mesma seed → mesma saída estrutural, salvo timing explicitamente excluído da comparação.
 
 ### Métricas mínimas por relatório

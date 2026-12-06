@@ -1,6 +1,7 @@
 #include "core/jsonl.hpp"
 
 #include <iomanip>
+#include "core/json_value.hpp"
 #include <sstream>
 #include <optional>
 
@@ -15,7 +16,11 @@ void writeOptionalPoint(std::ostringstream& line, const char* name, const std::o
         line << "null";
         return;
     }
-    line << '[' << static_cast<double>(point->x) << ',' << static_cast<double>(point->y) << ']';
+    line << '[';
+    writeFiniteOrNull(line, static_cast<double>(point->x));
+    line << ',';
+    writeFiniteOrNull(line, static_cast<double>(point->y));
+    line << ']';
 }
 
 }  // namespace
@@ -26,14 +31,18 @@ void JsonlWriter::writePaperState(const PaperState& state) {
     line << "{\"type\":\"paper\",\"sequence\":" << state.sequence
          << ",\"timestamp_ns\":" << state.timestamp_ns
          << ",\"status\":\"" << escape(std::string(toString(state.status))) << "\""
-         << ",\"confidence\":" << static_cast<double>(state.confidence)
-         << ",\"corners_image\":[";
+         << ",\"confidence\":";
+    writeFiniteOrNull(line, static_cast<double>(state.confidence));
+    line << ",\"corners_image\":[";
     for (std::size_t i = 0; i < state.corners_image.size(); ++i) {
         if (i != 0) {
             line << ',';
         }
-        line << '[' << static_cast<double>(state.corners_image[i].x) << ','
-             << static_cast<double>(state.corners_image[i].y) << ']';
+        line << '[';
+        writeFiniteOrNull(line, static_cast<double>(state.corners_image[i].x));
+        line << ',';
+        writeFiniteOrNull(line, static_cast<double>(state.corners_image[i].y));
+        line << ']';
     }
     line << "]}\n";
     writeRawLine(line.str());
@@ -46,9 +55,12 @@ void JsonlWriter::writePenObservation(const PenObservation& observation) {
          << ",\"timestamp_ns\":" << observation.timestamp_ns
          << ",\"status\":\"" << escape(std::string(toString(observation.status))) << "\""
          << ",\"tip_visible\":" << (observation.tip_visible ? "true" : "false")
-         << ",\"confidence\":" << static_cast<double>(observation.confidence)
-         << ",\"template_match_score\":" << static_cast<double>(observation.template_match_score)
-         << ",\"axis_confidence\":" << static_cast<double>(observation.axis_confidence);
+         << ",\"confidence\":";
+    writeFiniteOrNull(line, static_cast<double>(observation.confidence));
+    line << ",\"template_match_score\":";
+    writeFiniteOrNull(line, static_cast<double>(observation.template_match_score));
+    line << ",\"axis_confidence\":";
+    writeFiniteOrNull(line, static_cast<double>(observation.axis_confidence));
     writeOptionalPoint(line, "tip_image", observation.tip_image);
     writeOptionalPoint(line, "tip_normalized", observation.tip_normalized);
     writeOptionalPoint(line, "axis_image", observation.axis_image);
@@ -62,9 +74,11 @@ void JsonlWriter::writeContactAssessment(const ContactAssessment& assessment) {
     line << "{\"type\":\"contact\",\"sequence\":" << assessment.sequence
          << ",\"timestamp_ns\":" << assessment.timestamp_ns
          << ",\"state\":\"" << escape(std::string(toString(assessment.state))) << "\""
-         << ",\"touch_probability\":" << static_cast<double>(assessment.touch_probability)
-         << ",\"confidence\":" << static_cast<double>(assessment.confidence)
-         << ",\"touch_committed\":" << (assessment.touch_committed ? "true" : "false") << "}\n";
+         << ",\"touch_probability\":";
+    writeFiniteOrNull(line, static_cast<double>(assessment.touch_probability));
+    line << ",\"confidence\":";
+    writeFiniteOrNull(line, static_cast<double>(assessment.confidence));
+    line << ",\"touch_committed\":" << (assessment.touch_committed ? "true" : "false") << "}\n";
     writeRawLine(line.str());
 }
 
@@ -86,9 +100,12 @@ void JsonlWriter::writeInkEvent(const InkEvent& event) {
     line << "{\"type\":\"ink\",\"event\":\"" << kind << "\",\"sequence\":" << event.sequence
          << ",\"timestamp_ns\":" << event.timestamp_ns << ",\"stroke_id\":" << event.stroke_id;
     if (event.kind == InkEventKind::PointCommitted) {
-        line << ",\"position_normalized\":[" << static_cast<double>(event.point.position_normalized.x) << ','
-             << static_cast<double>(event.point.position_normalized.y) << "]"
-             << ",\"confidence\":" << static_cast<double>(event.point.confidence);
+        line << ",\"position_normalized\":[";
+        writeFiniteOrNull(line, static_cast<double>(event.point.position_normalized.x));
+        line << ',';
+        writeFiniteOrNull(line, static_cast<double>(event.point.position_normalized.y));
+        line << ']' << ",\"confidence\":";
+        writeFiniteOrNull(line, static_cast<double>(event.point.confidence));
     }
     line << "}\n";
     writeRawLine(line.str());
@@ -101,12 +118,18 @@ void JsonlWriter::writePageDiffEvent(const PageDiffEvent& event,
     line << std::fixed << std::setprecision(6);
     line << "{\"type\":\"page_diff\",\"event\":\"" << toString(event.kind) << "\",\"event_id\":" << event.event_id
          << ",\"sequence\":" << event.sequence << ",\"timestamp_ns\":" << event.timestamp_ns
-         << ",\"bbox_normalized\":[" << static_cast<double>(event.bbox_normalized.x1) << ','
-         << static_cast<double>(event.bbox_normalized.y1) << ','
-         << static_cast<double>(event.bbox_normalized.x2) << ','
-         << static_cast<double>(event.bbox_normalized.y2) << ']'
-         << ",\"changed_area_fraction\":" << static_cast<double>(event.changed_area_fraction)
-         << ",\"confidence\":" << static_cast<double>(event.confidence);
+         << ",\"bbox_normalized\":[";
+    writeFiniteOrNull(line, static_cast<double>(event.bbox_normalized.x1));
+    line << ',';
+    writeFiniteOrNull(line, static_cast<double>(event.bbox_normalized.y1));
+    line << ',';
+    writeFiniteOrNull(line, static_cast<double>(event.bbox_normalized.x2));
+    line << ',';
+    writeFiniteOrNull(line, static_cast<double>(event.bbox_normalized.y2));
+    line << ']' << ",\"changed_area_fraction\":";
+    writeFiniteOrNull(line, static_cast<double>(event.changed_area_fraction));
+    line << ",\"confidence\":";
+    writeFiniteOrNull(line, static_cast<double>(event.confidence));
     if (!after_crop_path.empty()) {
         line << ",\"after_crop_path\":\"" << escape(after_crop_path) << '"';
     }

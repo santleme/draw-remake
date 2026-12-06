@@ -18,19 +18,40 @@ def load_contact_records(path):
 
 
 def binary_metrics(labels):
+    """Frame-level contact metrics.
+
+    Precision/recall/F1 are None when their denominator is zero: a window with no touch frame,
+    or a predictor that never fires, measured nothing and must not report a perfect score.
+    Hover false-positive rate stays 0.0 because "no hover frames" genuinely means no false
+    positives for that term.
+    """
     tp = sum(1 for truth, pred in labels if truth and pred)
     tn = sum(1 for truth, pred in labels if not truth and not pred)
     fp = sum(1 for truth, pred in labels if not truth and pred)
     fn = sum(1 for truth, pred in labels if truth and not pred)
-    precision = tp / (tp + fp) if tp + fp else 1.0
-    recall = tp / (tp + fn) if tp + fn else 1.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    accuracy = (tp + tn) / len(labels) if labels else 0.0
+    positive_truth = tp + fn
+    positive_predictions = tp + fp
+    precision = tp / positive_predictions if positive_predictions else None
+    recall = tp / positive_truth if positive_truth else None
+    measured = (positive_truth + positive_predictions) > 0
+    if not measured:
+        f1 = None
+    else:
+        # A missing side is a real zero, not a missing metric: never firing while the sheet was
+        # touched is F1 = 0, not "undefined". Only a window where nothing happened is vacuous.
+        effective_precision = precision if precision is not None else 0.0
+        effective_recall = recall if recall is not None else 0.0
+        denominator = effective_precision + effective_recall
+        f1 = 2 * effective_precision * effective_recall / denominator if denominator else 0.0
+    accuracy = (tp + tn) / len(labels) if labels else None
     hover_fp_rate = fp / (fp + tn) if fp + tn else 0.0
     return {
         'frames': len(labels), 'tp': tp, 'tn': tn, 'fp': fp, 'fn': fn,
         'accuracy': accuracy, 'precision': precision, 'recall': recall, 'f1': f1,
         'hover_false_positive_rate': hover_fp_rate,
+        # False when the window exercised neither touch nor any positive prediction: F1 then
+        # measures nothing and must not be read as a score.
+        'f1_is_vacuous': not measured,
     }
 
 
@@ -71,6 +92,9 @@ def main():
     metrics['onset_latency_frames'] = onset
     metrics['offset_latency_frames'] = offset
     print(json.dumps(metrics, sort_keys=True))
+    if metrics['f1_is_vacuous']:
+        print('janela sem contato ou sem predicao de contato: F1 nao e mensuravel', file=sys.stderr)
+        return 3
     return 0
 
 

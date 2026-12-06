@@ -8,6 +8,70 @@ import tempfile
 import types
 from pathlib import Path
 
+try:
+    import numpy  # real numpy must be imported before load_dataset_module stubs it
+except ImportError:
+    numpy = None
+
+
+class FakeClip:
+    """The part of Clip that Sampler reads: records, frames, negatives and region."""
+
+    def __init__(self, records):
+        self.holdout = False
+        self.records = records
+        self.frames = {r['sequence']: f"frame-{r['sequence']}" for r in records}
+        self.region = (0, 0, 128, 128)
+        self.negative_train_sequences = []
+        self.negative_eval_sequences = []
+
+    def block(self, name):
+        return self.records if name == 'train' else []
+
+    def negatives(self, purpose='train'):
+        return ['empty-frame']
+
+
+def tip_records(contact, count, first_sequence):
+    records = []
+    for i in range(count):
+        record = {'sequence': first_sequence + i, 'visibility': 'visible', 'tip_image': [10.0, 20.0]}
+        if contact is not None:
+            record['contact'] = contact
+        records.append(record)
+    return records
+
+
+def check_sampler_balance(dataset):
+    import numpy as np
+
+    def shares(sampler, draws=20000):
+        rng = np.random.default_rng(0)
+        counts = {'touch': 0, 'hover': 0, None: 0}
+        for _ in range(draws):
+            _, _, contact = sampler._positive(rng)
+            counts[contact] += 1
+        return {contact: count / draws for contact, count in counts.items()}
+
+    # Mixed labels, with groups larger than two samples (the old unpack bug crashed on these).
+    sampler = dataset.Sampler([
+        FakeClip(tip_records('touch', 2, 0) + tip_records('hover', 1, 10) + tip_records(None, 5, 20)),
+        FakeClip(tip_records('touch', 3, 40) + tip_records('hover', 4, 50) + tip_records(None, 1, 60)),
+    ])
+    result = shares(sampler)
+    assert abs(result[None] - dataset.UNLABELLED_SHARE) < 0.015, result
+    labelled = result['touch'] + result['hover']
+    assert abs(result['touch'] / labelled - 0.5) < 0.03, result
+
+    # Only unlabelled tips: every draw is unlabelled, no error.
+    only_none = dataset.Sampler([FakeClip(tip_records(None, 3, 0))])
+    rng = np.random.default_rng(1)
+    assert all(only_none._positive(rng)[2] is None for _ in range(200))
+
+    # No unlabelled tips: no draw is unlabelled.
+    no_none = dataset.Sampler([FakeClip(tip_records('touch', 2, 0) + tip_records('hover', 2, 10))])
+    assert all(no_none._positive(rng)[2] in ('touch', 'hover') for _ in range(200))
+
 
 def load_dataset_module(path):
     sys.modules.setdefault('cv2', types.ModuleType('cv2'))
@@ -101,6 +165,11 @@ def main():
     assert train == [0, 1, 2, 3, 4], train
     assert eval_ == list(range(5, 15)), eval_
     assert not set(train) & set(eval_)
+
+    if numpy is None:
+        print('skip: numpy ausente; Sampler não foi testado')
+    else:
+        check_sampler_balance(dataset)
 
     return 0
 

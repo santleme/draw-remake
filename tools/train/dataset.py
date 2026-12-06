@@ -17,6 +17,7 @@ import numpy as np
 SCALE = 0.5          # model works on half-resolution frames
 CROP = 128           # training crop, model pixels
 STRIDE = 4
+UNLABELLED_SHARE = 0.10  # fraction of positive draws given to visible tips without a contact label
 
 
 def sha256_file(path):
@@ -224,6 +225,12 @@ def background(domain, rng):
                 rng.choice([-1, 1]))
 
 
+def _pick(groups, rng):
+    """Uniform recording, then uniform example inside it. Each group is a list of positives."""
+    group = groups[rng.integers(len(groups))]
+    return group[rng.integers(len(group))]
+
+
 class Sampler:
     def __init__(self, clips):
         self.domains = []
@@ -240,11 +247,13 @@ class Sampler:
             if positives or negatives:
                 self.domains.append(Domain(positives, negatives, clip.region))
         self.labelled = [d for d in self.domains if d.positives]
-        self.positive_groups = {}
-        for contact in ('touch', 'hover', None):
+        self.positive_groups = {}  # 'touch'/'hover' -> one non-empty list of positives per recording
+        for contact in ('touch', 'hover'):
             groups = [[p for p in domain.positives if p[2] == contact] for domain in self.labelled]
             self.positive_groups[contact] = [group for group in groups if group]
         self.positive_groups = {contact: groups for contact, groups in self.positive_groups.items() if groups}
+        unlabelled = [[p for p in domain.positives if p[2] is None] for domain in self.labelled]
+        self.unlabelled_positives = [group for group in unlabelled if group]
         self.hard = []  # (image, true tip or None, wrong peak, contact): mined by the model's own mistakes
         if not self.labelled or not any(d.negatives for d in self.domains):
             raise ValueError('faltam amostras de treino')
@@ -257,13 +266,13 @@ class Sampler:
         """Balance contact labels globally, then choose among clips with that label.
 
         Missing labels in one clip must not make that contact state less likely. Unlabelled
-        tips stay in their own pool so they continue teaching tip location without contact.
+        tips take a fixed share: they keep teaching tip location without using the contact budget.
         """
+        if self.unlabelled_positives and (not self.positive_groups or rng.random() < UNLABELLED_SHARE):
+            return _pick(self.unlabelled_positives, rng)
         contacts = tuple(self.positive_groups)
         contact = contacts[rng.integers(len(contacts))]
-        clips = self.positive_groups[contact]
-        _, group = clips[rng.integers(len(clips))]
-        return group[rng.integers(len(group))]
+        return _pick(self.positive_groups[contact], rng)
 
     def sample(self, rng):
         kind = rng.random()

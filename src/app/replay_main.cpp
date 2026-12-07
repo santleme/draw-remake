@@ -11,6 +11,7 @@
 #include "paper/paper_tracker.hpp"
 #include "telemetry/telemetry.hpp"
 #include "tracking/pen_tracker.hpp"
+#include "tracking/gradient_pen_tracker.hpp"
 #include "tracking/model_pen_tracker.hpp"
 #ifdef DRAWREMAKE_HAS_ONNX
 #include "tracking/onnx_tip_model.hpp"
@@ -37,6 +38,10 @@ void printUsage(const char* program) {
               << "  --pen-min-score S   score mínimo para declarar a ponta visível\n"
               << "  --model-contact     usa a saída neural contact do modelo ONNX no ContactClassifier\n"
               << "  --stroke-commits DIR  emite 1 evento stroke_commit por bloco de traços e salva o recorte retificado\n"
+              << "  --pen-gradient SEQ X Y  Linha B: segue a ponta (pixels) a partir do frame SEQ por gradientes + Lucas-Kanade\n"
+              << "  --pen-gradient-patch N   tamanho da ROI LK da Linha B (padrão: 64)\n"
+              << "  --pen-gradient-no-axis   ablação: desliga a porta geométrica do eixo\n"
+              << "  --pen-gradient-max-residual R  residual LK máximo da Linha B (padrão: 0.30)\n"
               << "  --pen-tip X Y         aquisição assistida da ponta em coordenadas normalizadas\n";
 }
 
@@ -75,6 +80,13 @@ int main(int argc, char** argv) {
     float paper_corners[8]{};
     float pen_tip_x = 0.0F;
     float pen_tip_y = 0.0F;
+    bool gradient_pen = false;
+    std::uint64_t gradient_seed_sequence = 0;
+    float gradient_seed_x = 0.0F;
+    float gradient_seed_y = 0.0F;
+    int gradient_patch_px = drawremake::GradientPenTrackerConfig{}.patch_px;
+    float gradient_max_residual = drawremake::GradientPenTrackerConfig{}.max_lk_residual;
+    bool gradient_axis_gate = true;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -125,6 +137,17 @@ int main(int argc, char** argv) {
                 pen_tip_y = std::stof(argv[++i]);
                 track_pen = true;
                 assisted_pen_tip = true;
+            } else if (arg == "--pen-gradient" && i + 3 < argc) {
+                gradient_seed_sequence = static_cast<std::uint64_t>(parseInt(argv[++i], "--pen-gradient"));
+                gradient_seed_x = std::stof(argv[++i]);
+                gradient_seed_y = std::stof(argv[++i]);
+                gradient_pen = true;
+            } else if (arg == "--pen-gradient-patch" && i + 1 < argc) {
+                gradient_patch_px = parseInt(argv[++i], "--pen-gradient-patch");
+            } else if (arg == "--pen-gradient-max-residual" && i + 1 < argc) {
+                gradient_max_residual = std::stof(argv[++i]);
+            } else if (arg == "--pen-gradient-no-axis") {
+                gradient_axis_gate = false;
             } else if (arg == "--no-auto-pen") {
                 automatic_pen = false;
             } else if (arg == "--realtime") {
@@ -248,7 +271,19 @@ int main(int argc, char** argv) {
         ModelContactEvidenceExtractor model_contact_evidence;
         drawremake::ContactClassifier contact_classifier;
         drawremake::InkEngine ink;
-        drawremake::PenObserver* observer = pen_tracker.get();
+        std::unique_ptr<drawremake::GradientPenTracker> gradient_tracker;
+        if (gradient_pen) {
+            drawremake::GradientPenTrackerConfig gradient_config;
+            gradient_config.seed_sequence = gradient_seed_sequence;
+            gradient_config.seed_tip_image = {gradient_seed_x, gradient_seed_y};
+            gradient_config.patch_px = gradient_patch_px;
+            gradient_config.max_lk_residual = gradient_max_residual;
+            gradient_config.axis_gate_enabled = gradient_axis_gate;
+            gradient_tracker = std::make_unique<drawremake::GradientPenTracker>(gradient_config);
+        }
+        drawremake::PenObserver* observer = gradient_tracker != nullptr
+                                                       ? static_cast<drawremake::PenObserver*>(gradient_tracker.get())
+                                                       : pen_tracker.get();
         if (model_tracker != nullptr) {
             observer = model_tracker.get();
         }

@@ -12,6 +12,7 @@ target_sources(drawremake_core
         paper/paper_tracker.cpp
         render/diagnostic_image_renderer.cpp
         telemetry/telemetry.cpp
+        tracking/gradient_pen_tracker.cpp
         tracking/model_pen_tracker.cpp
         tracking/pen_detector.cpp
         tracking/pen_tracker.cpp
@@ -35,3 +36,6 @@ target_link_libraries(drawremake_replay PRIVATE DrawRemake::core)
 
 add_executable(drawremake_perf app/perf_main.cpp)
 target_link_libraries(drawremake_perf PRIVATE DrawRemake::core)
+
+add_executable(drawremake_gradient_eval app/gradient_eval_main.cpp)
+target_link_libraries(drawremake_gradient_eval PRIVATE DrawRemake::core)

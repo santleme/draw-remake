@@ -4,6 +4,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_executable(drawremake_unit_tests
     unit/test_contact_classifier.cpp
     unit/test_frame_sources.cpp
+    unit/test_gradient_pen_tracker.cpp
     unit/test_homography.cpp
     unit/test_ink_engine.cpp
     unit/test_jsonl.cpp
@@ -55,6 +56,12 @@ add_test(
     NAME tip_eval_golden
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/golden/tip_eval_test.py
             --evaluator ${CMAKE_CURRENT_SOURCE_DIR}/../tools/evaluate/tip_eval.py
+)
+
+add_test(
+    NAME gradient_track_eval_golden
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/golden/gradient_track_eval_test.py
+            --evaluator ${CMAKE_CURRENT_SOURCE_DIR}/../tools/evaluate/gradient_track_eval.py
 )
 
 add_test(

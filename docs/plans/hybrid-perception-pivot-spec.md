@@ -90,8 +90,8 @@ FramePacket ─ Paper ────┼─ Linha B (Matemática): Gradientes (Gx, 
   - Manter [models/tipnet.onnx](file:///home/lucas_coimbra/other-projects/draw-remake/models/tipnet.onnx) congelado como baseline da Linha A; não rodar novos treinos cegos.
 - [x] **Etapa 3 — Protótipo Linha B (Gradientes + Lucas-Kanade + Geometria):**
   - Protótipo mínimo em C++20 e harness multi-seed implementados; seleção de variantes feita no vídeo denso `WIN_20261205_19_22_38_Pro.mp4` e confirmação em `WIN_20261205_21_05_33_Pro.mp4`. Resultado: **não promover para produção no estado atual** — ver [ADR 0005](../adr/0005-linha-b-gradientes-lucas-kanade.md).
-- [ ] **Etapa 4 — Protótipo Linha C (Tinta Persistente Pós-Saída da Mão):**
-  - Implementar verificação de tinta persistente acoplada ao `StrokeCommitTrigger` (comparando patch retificado limpo antes/depois da saída da mão) e medir falsos positivos em repouso vs. confirmação de traços reais.
+- [x] **Etapa 4 — Protótipo Linha C (Tinta Persistente Pós-Saída da Mão):**
+  - Medição offline antes/depois em patches retificados com controle pareado pré-escrita. Resultado: **diff simples rejeitado**, porque o controle sem tinta tem sinal comparável ou maior que o positivo — ver [ADR 0006](../adr/0006-tinta-persistente-simples.md). Não houve evidência para acoplar essa heurística ao `StrokeCommitTrigger`.
 - [ ] **Etapa 5 — Micro-Modelo de Contato Temporal:**
   - Extrair o vetor de 8 features em janela de 5 frames sobre os dados anotados, treinar regressão logística/HMM offline e medir F1 + AUC no holdout com ponta oráculo (comparar diretamente contra o `0,593` do Exp E).
 - [ ] **Etapa 6 — Comparação das 3 Linhas e Decisão de Arquitetura:**

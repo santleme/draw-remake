@@ -42,18 +42,28 @@ ReplaySummary runReplay(FrameSource& source,
     std::chrono::steady_clock::time_point wall_start;
 
     while (options.max_frames <= 0 || summary.frames_read < static_cast<std::uint64_t>(options.max_frames)) {
-        const auto frame = source.next();
+        std::optional<FramePacket> frame;
+        {
+            const auto capture_measurement = telemetry.measure(Stage::Capture);
+            frame = source.next();
+        }
         if (!frame.has_value()) {
             break;
         }
 
         if (options.realtime) {
             paceRealtimeFrame(*frame, has_first_timestamp, first_timestamp_ns, wall_start);
+        } else {
+            first_timestamp_ns = has_first_timestamp ? first_timestamp_ns : frame->timestamp_ns;
+            has_first_timestamp = true;
         }
 
         ++summary.frames_read;
         if (frame->isValid()) {
             ++summary.frames_valid;
+        }
+        if (has_first_timestamp) {
+            summary.media_duration_ns = frame->timestamp_ns - first_timestamp_ns;
         }
 
         const auto total_measurement = telemetry.measure(Stage::Total);
@@ -105,6 +115,9 @@ ReplaySummary runReplay(FrameSource& source,
             }
             output.writePenObservation(observed);
             pen_observation = observed;
+            paper_tracker.notifyPenTipNormalized(observed.status == PenTrackingState::Tracking
+                                                     ? observed.tip_normalized
+                                                     : std::nullopt);
         }
 
         std::optional<ContactAssessment> contact_assessment;
@@ -164,6 +177,7 @@ ReplaySummary runReplay(FrameSource& source,
             }
         }
         if (modules.frame_observer) {
+            const auto render_measurement = telemetry.measure(Stage::Render);
             modules.frame_observer(snapshot);
         }
     }

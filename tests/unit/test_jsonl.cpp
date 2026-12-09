@@ -1,14 +1,21 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <limits>
 #include <sstream>
 #include <string>
 
 #include "core/jsonl.hpp"
+#include "ink/ink_engine.hpp"
 #include "paper/paper_tracker.hpp"
 #include "tracking/pen_tracker.hpp"
 
 namespace {
 
+using drawremake::ContactAssessment;
+using drawremake::ContactState;
+using drawremake::InkEvent;
+using drawremake::InkEventKind;
 using drawremake::JsonlWriter;
 using drawremake::PaperState;
 using drawremake::PaperStatus;
@@ -65,6 +72,106 @@ TEST(JsonlWriterTest, WritesPenObservationWithNullableCoordinates) {
 TEST(JsonlWriterTest, EscapesStringValues) {
     EXPECT_EQ(JsonlWriter::escape(R"(a"b\c
 d)"), "a\\\"b\\\\c\\nd");
+}
+
+
+TEST(JsonlWriterTest, WritesContactAssessmentForTheSystem2Consumer) {
+    ContactAssessment assessment;
+    assessment.state = ContactState::Touch;
+    assessment.sequence = 11;
+    assessment.timestamp_ns = 183'333'333;
+    assessment.touch_probability = 0.8125F;
+    assessment.confidence = 0.9F;
+    assessment.touch_committed = true;
+
+    std::ostringstream output;
+    JsonlWriter writer(output);
+    writer.writeContactAssessment(assessment);
+
+    EXPECT_EQ(output.str(),
+              "{\"type\":\"contact\",\"sequence\":11,\"timestamp_ns\":183333333,\"state\":\"touch\","
+              "\"touch_probability\":0.812500,\"confidence\":0.900000,\"touch_committed\":true}\n");
+}
+
+TEST(JsonlWriterTest, WritesInkStrokeLifecycleAndPointCoordinates) {
+    std::ostringstream output;
+    JsonlWriter writer(output);
+
+    InkEvent started;
+    started.kind = InkEventKind::StrokeStarted;
+    started.stroke_id = 4;
+    started.sequence = 2;
+    started.timestamp_ns = 33'000'000;
+    writer.writeInkEvent(started);
+
+    InkEvent point;
+    point.kind = InkEventKind::PointCommitted;
+    point.stroke_id = 4;
+    point.sequence = 3;
+    point.timestamp_ns = 50'000'000;
+    point.point.position_normalized = {0.25F, 0.75F};
+    point.point.confidence = 0.625F;
+    writer.writeInkEvent(point);
+
+    InkEvent ended;
+    ended.kind = InkEventKind::StrokeEnded;
+    ended.stroke_id = 4;
+    ended.sequence = 9;
+    ended.timestamp_ns = 150'000'000;
+    writer.writeInkEvent(ended);
+
+    const auto lines = output.str();
+    EXPECT_NE(lines.find("\"event\":\"stroke_started\",\"sequence\":2,\"timestamp_ns\":33000000,\"stroke_id\":4}"),
+              std::string::npos);
+    EXPECT_NE(lines.find("\"event\":\"point_committed\",\"sequence\":3,\"timestamp_ns\":50000000,"
+                         "\"stroke_id\":4,\"position_normalized\":[0.250000,0.750000],\"confidence\":0.625000}"),
+              std::string::npos);
+    EXPECT_NE(lines.find("\"event\":\"stroke_ended\",\"sequence\":9,\"timestamp_ns\":150000000,\"stroke_id\":4}"),
+              std::string::npos);
+}
+
+TEST(JsonlWriterTest, MapsNonFiniteNumbersToJsonNullInsteadOfEmittingNan) {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+
+    PaperState paper;
+    paper.status = PaperStatus::Locked;
+    paper.confidence = nan;
+    paper.corners_image = {{{nan, 1.0F}, {2.0F, 3.0F}, {4.0F, 5.0F}, {6.0F, 7.0F}}};
+
+    PenObservation pen;
+    pen.status = PenTrackingState::Coasting;
+    pen.tip_image = drawremake::Point2f{inf, 10.0F};
+    pen.confidence = nan;
+
+    std::ostringstream output;
+    JsonlWriter writer(output);
+    writer.writePaperState(paper);
+    writer.writePenObservation(pen);
+    writer.writeInkEvent(InkEvent{InkEventKind::PointCommitted, 1, 1, 1, {{nan, nan}, 1, nan}});
+
+    const std::string lines = output.str();
+    EXPECT_EQ(lines.find("nan"), std::string::npos);
+    EXPECT_EQ(lines.find("inf"), std::string::npos);
+    EXPECT_NE(lines.find("\"confidence\":null"), std::string::npos);
+    EXPECT_NE(lines.find("\"tip_image\":[null,10.000000]"), std::string::npos);
+    EXPECT_NE(lines.find("\"position_normalized\":[null,null]"), std::string::npos);
+}
+
+
+TEST(JsonlWriterTest, EscapesStrokeCommitCropPath) {
+    drawremake::StrokeCommitEvent commit;
+    commit.commit_id = 2;
+    commit.sequence = 42;
+    commit.timestamp_ns = 123'456'789;
+    commit.bbox_normalized = {0.1F, 0.2F, 0.3F, 0.4F};
+    commit.point_count = 7;
+
+    std::ostringstream output;
+    JsonlWriter writer(output);
+    writer.writeStrokeCommit(commit, R"(commits/a"b\c.png)");
+
+    EXPECT_NE(output.str().find(R"("crop":"commits/a\"b\\c.png")"), std::string::npos);
 }
 
 }  // namespace

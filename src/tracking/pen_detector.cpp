@@ -1,5 +1,7 @@
 #include "tracking/pen_detector.hpp"
 
+#include "core/frame_view.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -8,22 +10,6 @@
 
 namespace drawremake {
 namespace {
-
-cv::Mat frameView(const FramePacket& frame) {
-    const int type = frame.format == PixelFormat::Gray8 ? CV_8UC1 : CV_8UC3;
-    return {frame.height, frame.width, type, const_cast<std::byte*>(frame.data()),
-            static_cast<std::size_t>(frame.stride_bytes)};
-}
-
-cv::Mat grayImage(const FramePacket& frame) {
-    const cv::Mat view = frameView(frame);
-    if (frame.format == PixelFormat::Gray8) {
-        return view.clone();
-    }
-    cv::Mat gray;
-    cv::cvtColor(view, gray, frame.format == PixelFormat::Bgr8 ? cv::COLOR_BGR2GRAY : cv::COLOR_RGB2GRAY);
-    return gray;
-}
 
 float clamp01(const float value) {
     return std::clamp(value, 0.0F, 1.0F);
@@ -36,7 +22,7 @@ std::optional<PenDetection> SimplePenDetector::detect(const FramePacket& frame, 
         return std::nullopt;
     }
 
-    const cv::Mat gray = grayImage(frame);
+    const cv::Mat gray = grayView(frame);
     cv::Mat paper_mask = cv::Mat::zeros(gray.rows, gray.cols, CV_8UC1);
     std::vector<cv::Point> polygon;
     polygon.reserve(paper.corners_image.size());

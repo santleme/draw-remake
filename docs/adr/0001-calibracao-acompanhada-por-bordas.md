@@ -15,6 +15,12 @@ a folha. Cantos fixos erram até ~44 px porque a folha se move.
 Exige pelo menos três bordas com evidência e limita o salto por frame; sem isso o estado é
 `degraded` por poucos frames e depois `lost`, sem homografia.
 
+Quando os candidatos mais forte e mais próximo do prior parecem separar papel de fundo, mas ambos
+continuam ambíguos e apontam para linhas distintas, o tracker não promove nenhum deles. O quad
+inteiro fica sem medição nesse frame e `PaperTracker` não publica homografia. Isso prefere uma pausa
+temporária no endereço dos traços a mover o mapa para uma regra impressa; a medição volta quando uma
+borda física ganha evidência externa não ambígua.
+
 ## Medição (18 frames anotados, 16 cantos)
 
 | modo | mediana (px) | máximo (px) |

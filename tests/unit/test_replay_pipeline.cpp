@@ -1,10 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <sstream>
 #include <string>
 
+#include <opencv2/imgproc.hpp>
+
 #include "app/replay_pipeline.hpp"
+#include "capture/opencv_frame_adapter.hpp"
 #include "capture/synthetic_frame_source.hpp"
 #include "core/jsonl.hpp"
 #include "paper/paper_tracker.hpp"
@@ -28,6 +34,7 @@ using drawremake::SyntheticSceneSpec;
 using drawremake::Telemetry;
 using drawremake::PenTracker;
 using drawremake::PenTrackerConfig;
+using drawremake::Point2f;
 
 std::size_t countLines(const std::string& text) {
     std::size_t lines = 0;
@@ -167,6 +174,100 @@ TEST(ReplayPipelineTest, HighContactEvidenceCommitsInk) {
     EXPECT_GT(summary.ink_points_committed, 0U);
     EXPECT_FALSE(ink.strokes().empty());
     EXPECT_NE(output.str().find("\"event\":\"point_committed\""), std::string::npos);
+}
+
+// A replay fixture with a dark printed border 16 px inside the physical sheet. The pen moves over
+// the writable area while the printed frame sits inside the edge tracker's close search window.
+class PrintedFrameReplaySource final : public drawremake::FrameSource {
+public:
+    static constexpr int kFrames = 18;
+    static constexpr double kPaperLeft = 120.0;
+    static constexpr double kPaperTop = 70.0;
+    static constexpr double kPaperWidth = 400.0;
+    static constexpr double kPaperHeight = 360.0;
+
+    [[nodiscard]] static Point2f penNormalizedAt(const std::uint64_t sequence) {
+        const double t = static_cast<double>(sequence) / static_cast<double>(kFrames - 1);
+        return {static_cast<float>(0.15 + 0.70 * t), 0.45F};
+    }
+
+    [[nodiscard]] std::optional<drawremake::FramePacket> next() override {
+        if (sequence_ >= kFrames) {
+            return std::nullopt;
+        }
+        cv::Mat image(480, 640, CV_8UC3, cv::Scalar(120, 120, 120));
+        cv::rectangle(image, cv::Point2d(kPaperLeft, kPaperTop),
+                      cv::Point2d(kPaperLeft + kPaperWidth, kPaperTop + kPaperHeight),
+                      cv::Scalar(245, 245, 245), cv::FILLED, cv::LINE_8);
+        constexpr int inset = 16;
+        cv::rectangle(image, cv::Point2d(kPaperLeft + inset, kPaperTop + inset),
+                      cv::Point2d(kPaperLeft + kPaperWidth - inset, kPaperTop + kPaperHeight - inset),
+                      cv::Scalar(10, 10, 10), 3, cv::LINE_8);
+
+        const Point2f normalized = penNormalizedAt(sequence_);
+        const cv::Point2f tip(
+            static_cast<float>(kPaperLeft + normalized.x * kPaperWidth),
+            static_cast<float>(kPaperTop + normalized.y * kPaperHeight));
+        const cv::Point2f tail(tip.x + 43.0F, tip.y - 64.0F);
+        cv::line(image, tail, tip, cv::Scalar(118, 42, 28), 8, cv::LINE_AA);
+        cv::line(image, tail, tip, cv::Scalar(170, 75, 45), 3, cv::LINE_AA);
+        cv::circle(image, tip, 3, cv::Scalar(18, 18, 18), cv::FILLED, cv::LINE_AA);
+
+        const auto timestamp = static_cast<drawremake::TimestampNs>((sequence_ * 1'000'000'000ULL) / 60ULL);
+        auto packet = drawremake::capture_detail::framePacketFromMat(sequence_, timestamp, image);
+        ++sequence_;
+        return packet;
+    }
+
+private:
+    std::uint64_t sequence_ = 0;
+};
+
+TEST(ReplayPipelineTest, PrintedFrameInsideTheCloseWindowDoesNotShiftCommittedInk) {
+    // End-to-end regression for the review finding: once ink is emitted against a shrunken quad,
+    // correcting the sheet later cannot recover those points. The printed frame is close enough to
+    // the physical edge to be visible in the close search window throughout the detection interval.
+    PrintedFrameReplaySource source;
+    drawremake::PaperTrackerConfig paper_config;
+    paper_config.detection_interval_frames = 5;
+    paper_config.consecutive_detections_required = 3;
+    PaperTracker paper_tracker(paper_config);
+
+    PenTrackerConfig pen_config;
+    pen_config.assisted_tip_normalized.reset();
+    pen_config.automatic_acquisition = true;
+    pen_config.smoothing_enabled = false;
+    PenTracker pen_tracker(pen_config);
+    StubContactEvidence evidence(0.9F);
+    drawremake::ContactClassifier contact_classifier;
+    drawremake::InkEngine ink;
+    Telemetry telemetry;
+    std::ostringstream output;
+    JsonlWriter writer(output);
+
+    ReplayModules modules;
+    modules.pen = &pen_tracker;
+    modules.contact_evidence = &evidence;
+    modules.contact_classifier = &contact_classifier;
+    modules.ink = &ink;
+    const auto summary = runReplay(source, paper_tracker, telemetry, writer, {}, modules);
+
+    ASSERT_GT(summary.ink_points_committed, 4U);
+    ASSERT_FALSE(ink.strokes().empty());
+    std::size_t compared = 0;
+    for (const auto& stroke : ink.strokes()) {
+        for (const auto& point : stroke.points) {
+            const auto sequence = static_cast<std::uint64_t>(
+                std::llround(static_cast<double>(point.timestamp_ns) * 60.0 / 1.0e9));
+            const Point2f expected = PrintedFrameReplaySource::penNormalizedAt(sequence);
+            EXPECT_NEAR(point.position_normalized.x, expected.x, 0.022F)
+                << "ink point at sequence " << sequence << " used the printed frame as the page edge";
+            EXPECT_NEAR(point.position_normalized.y, expected.y, 0.022F)
+                << "ink point at sequence " << sequence;
+            ++compared;
+        }
+    }
+    EXPECT_GT(compared, 4U);
 }
 
 TEST(ReplayPipelineTest, DiagnosticRendererWritesInspectableFrames) {

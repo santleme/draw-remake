@@ -1,5 +1,7 @@
 #include "tracking/pen_tracker.hpp"
 
+#include "core/frame_view.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -8,24 +10,8 @@
 namespace drawremake {
 namespace {
 
-cv::Mat frameView(const FramePacket& frame) {
-    const int type = frame.format == PixelFormat::Gray8 ? CV_8UC1 : CV_8UC3;
-    return {frame.height, frame.width, type, const_cast<std::byte*>(frame.data()),
-            static_cast<std::size_t>(frame.stride_bytes)};
-}
-
-cv::Mat grayImage(const FramePacket& frame) {
-    const cv::Mat view = frameView(frame);
-    cv::Mat gray;
-    if (frame.format == PixelFormat::Gray8) {
-        gray = view;
-    } else if (frame.format == PixelFormat::Bgr8) {
-        cv::cvtColor(view, gray, cv::COLOR_BGR2GRAY);
-    } else {
-        cv::cvtColor(view, gray, cv::COLOR_RGB2GRAY);
-    }
-    return gray;
-}
+constexpr int kReacquisitionIdentitySearchRadiusPx = 6;
+constexpr float kMinimumReacquisitionIdentityScore = 0.92F;
 
 bool extractTemplate(const cv::Mat& gray,
                      const Point2f& center,
@@ -346,11 +332,14 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
     observation.sequence = frame.sequence;
     observation.timestamp_ns = frame.timestamp_ns;
     if (!frame.isValid()) {
+        if (initialized_ && config_.automatic_acquisition && !config_.assisted_tip_normalized.has_value()) {
+            requires_identity_check_ = true;
+        }
         initialized_ = false;
         return observation;
     }
 
-    const cv::Mat gray = grayImage(frame);
+    const cv::Mat gray = grayView(frame);
     if (!initialized_) {
         if (!paper.image_to_normalized.has_value()) {
             return observation;
@@ -383,6 +372,25 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
             return observation;
         }
 
+        if (automatically_acquired && requires_identity_check_ && initial_tip.has_value()) {
+            // Once a long coast expires, a global shape detector can find a printed line that
+            // resembles a pen. Preserve the last pen appearance as an identity cue and only let a
+            // new candidate replace it when the old template still matches near the detected tip.
+            const MatchResult identity_match =
+                matchTemplateInRoi(gray, template_pixels_, template_width_, template_height_, *initial_tip,
+                                   kReacquisitionIdentitySearchRadiusPx);
+            const float axis_consistency = detected_axis.has_value() && axis_image_.has_value()
+                                               ? detected_axis->x * axis_image_->x + detected_axis->y * axis_image_->y
+                                               : 1.0F;
+            if (!identity_match.valid || identity_match.score < kMinimumReacquisitionIdentityScore ||
+                axis_consistency < 0.25F) {
+                observation.status = PenTrackingState::Lost;
+                observation.tip_visible = false;
+                observation.confidence = 0.0F;
+                return observation;
+            }
+        }
+
         if (!initial_tip.has_value() ||
             !extractTemplate(gray, *initial_tip, config_.template_radius, config_.min_template_stddev, template_pixels_,
                              template_width_, template_height_)) {
@@ -391,6 +399,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
         }
 
         initialized_ = true;
+        requires_identity_check_ = false;
         coast_frames_ = 0;
         acquisition_settling_frames_ = 2;
         last_tip_image_ = *initial_tip;
@@ -408,7 +417,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
 
         observation.status = automatically_acquired ? PenTrackingState::Acquiring : PenTrackingState::Tracking;
         output_filter_.reset();
-        const Point2f filtered_initial = output_filter_.filter(*initial_tip, 1.0 / 60.0);
+        const Point2f filtered_initial = output_filter_.filter(*initial_tip, last_dt_seconds_);
         observation.tip_image = filtered_initial;
         observation.tip_image_raw = *initial_tip;
         observation.tip_normalized = initial_normalized;
@@ -421,6 +430,9 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
     }
 
     const double dt_seconds = std::min(0.1, frameDeltaSeconds(frame.timestamp_ns, last_timestamp_ns_));
+    if (dt_seconds > 1.0e-4) {
+        last_dt_seconds_ = dt_seconds;
+    }
     Point2f predicted = last_tip_image_;
     if (dt_seconds > 0.0) {
         predicted.x += velocity_px_per_second_.x * static_cast<float>(dt_seconds);
@@ -452,7 +464,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
 
         Point2f output_center = match.center;
         if (config_.smoothing_enabled) {
-            output_center = output_filter_.filter(match.center, dt_seconds > 1.0e-6 ? dt_seconds : 1.0 / 60.0);
+            output_center = output_filter_.filter(match.center, dt_seconds > 1.0e-6 ? dt_seconds : last_dt_seconds_);
         }
 
         observation.status = PenTrackingState::Tracking;
@@ -481,9 +493,9 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
         if (acquireFromDetection(frame, gray, paper, config_, detector_, redetected_template, redetected_width,
                                  redetected_height, redetected_tip, redetected_axis, redetected_confidence)) {
             const float speed = std::hypot(velocity_px_per_second_.x, velocity_px_per_second_.y);
-            const float occlusion_seconds = static_cast<float>(coast_frames_) / 60.0F;
+            const float occlusion_seconds = static_cast<float>(frameDeltaSeconds(frame.timestamp_ns, last_timestamp_ns_));
             const float allowed_jump = std::min(config_.max_reacquisition_jump_px,
-                                                42.0F + speed * occlusion_seconds + 8.0F * static_cast<float>(coast_frames_));
+                                                42.0F + speed * occlusion_seconds);
             const float jump = std::min(std::hypot(redetected_tip.x - predicted.x, redetected_tip.y - predicted.y),
                                         std::hypot(redetected_tip.x - last_tip_image_.x, redetected_tip.y - last_tip_image_.y));
             const float axis_consistency = axis_image_.has_value() ? redetected_axis.x * axis_image_->x +
@@ -504,7 +516,7 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
             axis_confidence_ = 0.75F;
             updateAxisEstimate(gray, redetected_tip, config_, axis_image_, axis_confidence_);
             output_filter_.reset();
-            const Point2f filtered = output_filter_.filter(redetected_tip, 1.0 / 60.0);
+            const Point2f filtered = output_filter_.filter(redetected_tip, last_dt_seconds_);
             observation.status = PenTrackingState::Acquiring;
             observation.tip_image = filtered;
             observation.tip_image_raw = redetected_tip;
@@ -536,6 +548,15 @@ reacquisition_rejected:
     observation.tip_visible = false;
     observation.confidence = 0.0F;
     observation.template_match_score = match.valid ? match.score : 0.0F;
+    // A lost automatic track must not keep vetoing detections against a position from before the
+    // occlusion. The next frame starts a fresh full-paper acquisition. Assisted tracking keeps its
+    // operator-provided anchor so a transient detector miss cannot silently relocate it.
+    if (config_.automatic_acquisition && !config_.assisted_tip_normalized.has_value()) {
+        initialized_ = false;
+        velocity_px_per_second_ = {};
+        coast_frames_ = 0;
+        requires_identity_check_ = true;
+    }
     return observation;
 }
 

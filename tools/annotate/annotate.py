@@ -144,6 +144,7 @@ def main():
             advance()
         elif key == ord('y') and guess:
             current.update(visibility='visible', tip_image=guess['tip'], human=True)
+            advance()
         elif key == ord('u'):
             for _ in samples:
                 advance()

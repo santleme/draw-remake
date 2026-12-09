@@ -4,12 +4,18 @@
 #include <vector>
 
 #include "capture/synthetic_frame_source.hpp"
+#include "contact/contact_classifier.hpp"
 #include "core/frame.hpp"
+#include "ink/ink_engine.hpp"
 #include "paper/paper_tracker.hpp"
+#include "tracking/pen_tracker.hpp"
 
 namespace {
 
 using drawremake::FramePacket;
+using drawremake::InkEngine;
+using drawremake::PenObservation;
+using drawremake::PenTrackingState;
 using drawremake::PaperState;
 using drawremake::PaperStatus;
 using drawremake::PaperTracker;
@@ -203,6 +209,26 @@ FramePacket makePersistentShadowFrame(std::uint64_t sequence, int shift_y) {
                                    PixelFormat::Gray8, std::move(pixels));
 }
 
+FramePacket makeSheetWithInteriorShadow(std::uint64_t sequence, int left, int top, int right, int bottom,
+                                        int shadow_height = 0, int shift_y = 0) {
+    constexpr int width = 640;
+    constexpr int height = 480;
+    std::vector<std::byte> pixels(static_cast<std::size_t>(width * height), std::byte{70});
+    const auto fill = [&pixels, width, height](int x0, int y0, int x1, int y1, const std::byte value) {
+        for (int y = std::max(0, y0); y < std::min(height, y1); ++y) {
+            for (int x = std::max(0, x0); x < std::min(width, x1); ++x) {
+                pixels[static_cast<std::size_t>(y * width + x)] = value;
+            }
+        }
+    };
+    fill(left, top + shift_y, right, bottom + shift_y, std::byte{240});
+    if (shadow_height > 0) {
+        fill(left, top + shift_y, right, top + shift_y + shadow_height, std::byte{70});
+    }
+    return FramePacket::fromVector(sequence, static_cast<drawremake::TimestampNs>(sequence) * 16'666'666, width,
+                                   height, PixelFormat::Gray8, std::move(pixels));
+}
+
 PaperTracker makeCalibratedTracker() {
     PaperTrackerConfig config;
     config.calibrated_corners_normalized = Quad{{{156.0F / 639.0F, 94.0F / 479.0F},
@@ -320,6 +346,125 @@ TEST(PaperTrackerTest, PersistentAdjacentShadowDoesNotLockAsPaper) {
         state = tracker.update(makePersistentShadowFrame(sequence, 12));
         EXPECT_NE(state.status, PaperStatus::Locked) << "sequence " << sequence;
         EXPECT_FALSE(state.image_to_normalized.has_value()) << "sequence " << sequence;
+    }
+}
+
+TEST(PaperTrackerTest, InteriorShadowCannotBecomeAReacquiredPage) {
+    PaperTrackerConfig config;
+    config.detection_width = 640;
+    PaperTracker tracker(config);
+    PaperState state;
+    for (std::uint64_t sequence = 0; sequence < 3; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 100, 60, 540, 420));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Locked);
+    const Quad first_lock = state.corners_image;
+
+    for (std::uint64_t sequence = 3; sequence < 30; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 100, 60, 540, 420, 80, 12));
+        EXPECT_NE(state.status, PaperStatus::Locked)
+            << "sequence " << sequence << " locked top-left=" << state.corners_image[0].x << ","
+            << state.corners_image[0].y << " original=" << first_lock[0].x << "," << first_lock[0].y;
+        EXPECT_FALSE(state.image_to_normalized.has_value()) << "sequence " << sequence;
+    }
+}
+
+TEST(PaperTrackerTest, PersistentInteriorShadowCannotBecomePageEdgeAfterLoss) {
+    PaperTrackerConfig config;
+    config.detection_width = 640;
+    PaperTracker tracker(config);
+    PaperState state;
+    for (std::uint64_t sequence = 0; sequence < 3; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 100, 60, 540, 420));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Locked);
+
+    for (std::uint64_t sequence = 3; sequence < 24; ++sequence) {
+        state = tracker.update(makeUniformDarkFrame(sequence, 640, 480));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Lost);
+
+    for (std::uint64_t sequence = 24; sequence < 36; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 100, 60, 540, 420, 80, 12));
+        EXPECT_NE(state.status, PaperStatus::Locked) << "sequence " << sequence;
+        EXPECT_FALSE(state.image_to_normalized.has_value()) << "sequence " << sequence;
+    }
+}
+
+TEST(PaperTrackerTest, ReacquiresACompleteInsetSheetAfterLoss) {
+    PaperTrackerConfig config;
+    config.detection_width = 640;
+    PaperTracker tracker(config);
+    PaperState state;
+    for (std::uint64_t sequence = 0; sequence < 3; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 100, 60, 540, 420));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Locked);
+    for (std::uint64_t sequence = 3; sequence < 24; ++sequence) {
+        state = tracker.update(makeUniformDarkFrame(sequence, 640, 480));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Lost);
+
+    for (std::uint64_t sequence = 24; sequence < 27; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 170, 110, 470, 370));
+    }
+    EXPECT_EQ(state.status, PaperStatus::Locked);
+    ASSERT_TRUE(state.image_to_normalized.has_value());
+    expectCornersNear(state.corners_image,
+                      Quad{{{170.0F, 110.0F}, {469.0F, 110.0F}, {469.0F, 369.0F}, {170.0F, 369.0F}}}, 3.0F);
+}
+
+TEST(PaperTrackerTest, SlidingSheetKeepsAlreadyCommittedInkInPaperCoordinates) {
+    PaperTrackerConfig config;
+    config.detection_width = 640;
+    PaperTracker tracker(config);
+    PaperState state;
+    for (std::uint64_t sequence = 0; sequence < 3; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 60, 60, 460, 400));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Locked);
+
+    InkEngine ink;
+    constexpr float y_on_sheet = 0.6F;
+    for (int step = 1; step <= 10; ++step) {
+        const std::uint64_t sequence = static_cast<std::uint64_t>(step + 2);
+        const int shift_x = 12 * step;
+        const auto frame = makeSheetWithInteriorShadow(sequence, 60 + shift_x, 60, 460 + shift_x, 400);
+        const PaperState paper = tracker.update(frame);
+        ASSERT_EQ(paper.status, PaperStatus::Locked) << "frame " << sequence;
+        ASSERT_TRUE(paper.image_to_normalized.has_value()) << "frame " << sequence;
+
+        const float x_on_sheet = 0.30F + 0.04F * static_cast<float>(step);
+        const Point2f tip_image{static_cast<float>(60 + shift_x) + x_on_sheet * 399.0F,
+                                60.0F + y_on_sheet * 339.0F};
+        PenObservation pen;
+        pen.sequence = sequence;
+        pen.timestamp_ns = static_cast<drawremake::TimestampNs>(sequence) * 16'666'666;
+        pen.status = PenTrackingState::Tracking;
+        pen.tip_image = tip_image;
+        pen.tip_image_raw = tip_image;
+        pen.tip_normalized = paper.image_to_normalized->apply(tip_image);
+        pen.tip_visible = true;
+        pen.confidence = 0.9F;
+
+        drawremake::ContactAssessment contact;
+        contact.sequence = sequence;
+        contact.timestamp_ns = pen.timestamp_ns;
+        contact.state = drawremake::ContactState::Touch;
+        contact.touch_probability = 0.9F;
+        contact.confidence = 0.9F;
+        contact.touch_committed = true;
+        (void)ink.update(pen, contact);
+    }
+
+    const auto strokes = ink.strokes();
+    ASSERT_EQ(strokes.size(), 1U);
+    ASSERT_EQ(strokes[0].points.size(), 10U);
+    for (std::size_t index = 0; index < strokes[0].points.size(); ++index) {
+        EXPECT_NEAR(strokes[0].points[index].position_normalized.x,
+                    0.30F + 0.04F * static_cast<float>(index + 1), 0.01F)
+            << "point " << index;
+        EXPECT_NEAR(strokes[0].points[index].position_normalized.y, y_on_sheet, 0.01F) << "point " << index;
     }
 }
 

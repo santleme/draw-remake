@@ -38,8 +38,6 @@ struct PaperTrackerConfig {
     float min_area_fraction = 0.08F;
     int consecutive_detections_required = 3;
     int max_coast_frames = 15;
-    float temporal_smoothing_alpha = 0.35F;
-    float max_smoothing_jump_px = 30.0F;
 };
 
 class PaperTracker {
@@ -54,8 +52,10 @@ private:
 
     PaperTrackerConfig config_;
     Quad previous_corners_{};
+    Quad last_locked_corners_{};
     std::optional<Homography> previous_homography_;
     bool has_previous_corners_ = false;
+    bool has_last_locked_corners_ = false;
     int consecutive_detections_ = 0;
     int missed_frames_ = 0;
 };

@@ -65,14 +65,6 @@ Quad orderCorners(const std::vector<cv::Point2f>& input) {
     return result;
 }
 
-float meanCornerDistance(const Quad& a, const Quad& b) {
-    float sum = 0.0F;
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        sum += std::hypot(a[i].x - b[i].x, a[i].y - b[i].y);
-    }
-    return sum / static_cast<float>(a.size());
-}
-
 bool hasFourSupportedSides(const EdgeQuadFit& fit) {
     return std::all_of(fit.supported_sides.begin(), fit.supported_sides.end(), [](const bool supported) {
         return supported;
@@ -143,6 +135,74 @@ bool hasPersistentInteriorShadowBand(const FramePacket& frame, const Quad& corne
         }
     }
     return false;
+}
+
+bool pointInsideConvexQuad(const Point2f& point, const Quad& quad) {
+    bool positive = false;
+    bool negative = false;
+    for (std::size_t side = 0; side < quad.size(); ++side) {
+        const Point2f& a = quad[side];
+        const Point2f& b = quad[(side + 1) % quad.size()];
+        const float cross = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+        const float length = std::hypot(b.x - a.x, b.y - a.y);
+        if (length < 1.0F) {
+            return false;
+        }
+        const float signed_distance = cross / length;
+        positive = positive || signed_distance > 2.0F;
+        negative = negative || signed_distance < -2.0F;
+        if (positive && negative) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool correspondingSideNear(const Quad& reference, const Quad& candidate, const std::size_t side,
+                           const float max_offset_px) {
+    const Point2f& a = reference[side];
+    const Point2f& b = reference[(side + 1) % reference.size()];
+    const Point2f& c = candidate[side];
+    const Point2f& d = candidate[(side + 1) % candidate.size()];
+    const Point2f reference_delta{b.x - a.x, b.y - a.y};
+    const Point2f candidate_delta{d.x - c.x, d.y - c.y};
+    const float reference_length = std::hypot(reference_delta.x, reference_delta.y);
+    const float candidate_length = std::hypot(candidate_delta.x, candidate_delta.y);
+    if (reference_length < 20.0F || candidate_length < 20.0F) {
+        return false;
+    }
+
+    const float direction_alignment = std::abs(reference_delta.x * candidate_delta.x +
+                                               reference_delta.y * candidate_delta.y) /
+                                     (reference_length * candidate_length);
+    if (direction_alignment < 0.9659F) {  // more than 15 degrees apart
+        return false;
+    }
+
+    const Point2f normal{-reference_delta.y / reference_length, reference_delta.x / reference_length};
+    const Point2f center_delta{0.5F * (c.x + d.x - a.x - b.x), 0.5F * (c.y + d.y - a.y - b.y)};
+    return std::abs(center_delta.x * normal.x + center_delta.y * normal.y) <= max_offset_px;
+}
+
+// A segmented bright fragment can look like a valid smaller page when an interior shadow hides
+// one edge. If three candidate sides still coincide with the last verified page and the fourth
+// moved inward, wait for the hidden physical edge to return. A genuinely smaller page has all four
+// newly visible sides away from the old boundary and remains eligible for reacquisition.
+bool looksLikeInsetContourFragment(const Quad& candidate, const Quad& last_locked, const float side_tolerance_px) {
+    Point2f center{};
+    for (const Point2f& corner : candidate) {
+        center.x += 0.25F * corner.x;
+        center.y += 0.25F * corner.y;
+    }
+    if (!pointInsideConvexQuad(center, last_locked)) {
+        return false;
+    }
+
+    int aligned_sides = 0;
+    for (std::size_t side = 0; side < candidate.size(); ++side) {
+        aligned_sides += correspondingSideNear(last_locked, candidate, side, side_tolerance_px) ? 1 : 0;
+    }
+    return aligned_sides == 3;
 }
 
 std::vector<cv::Point2f> largestContourRectangle(const std::vector<std::vector<cv::Point>>& contours,
@@ -370,6 +430,8 @@ PaperState PaperTracker::updateCalibrated(const FramePacket& frame) {
         auto homography = Homography::fromPointCorrespondences(fit->corners, normalizedPaperCorners());
         if (homography.has_value()) {
             previous_corners_ = fit->corners;
+            last_locked_corners_ = fit->corners;
+            has_last_locked_corners_ = true;
             previous_homography_ = homography;
             missed_frames_ = 0;
             state.corners_image = fit->corners;
@@ -382,7 +444,7 @@ PaperState PaperTracker::updateCalibrated(const FramePacket& frame) {
         previous_corners_ = fit->corners;
     }
 
-    // The last verified quad stays as the search seed, but is only published for a short coast.
+    // The last verified quad remains a search seed; partial current evidence never publishes its map.
     if (previous_homography_.has_value() && missed_frames_ < config_.max_coast_frames) {
         ++missed_frames_;
         state.status = PaperStatus::Degraded;
@@ -410,6 +472,8 @@ PaperState PaperTracker::update(const FramePacket& frame) {
         }
         auto homography = Homography::fromPointCorrespondences(corners, normalizedPaperCorners());
         if (homography.has_value()) {
+            last_locked_corners_ = corners;
+            has_last_locked_corners_ = true;
             state.corners_image = corners;
             state.image_to_normalized = homography;
             state.confidence = 1.0F;
@@ -429,6 +493,8 @@ PaperState PaperTracker::update(const FramePacket& frame) {
                 auto homography = Homography::fromPointCorrespondences(fit->corners, normalizedPaperCorners());
                 if (homography.has_value()) {
                     previous_corners_ = fit->corners;
+                    last_locked_corners_ = fit->corners;
+                    has_last_locked_corners_ = true;
                     previous_homography_ = homography;
                     consecutive_detections_ = config_.consecutive_detections_required;
                     missed_frames_ = 0;
@@ -445,19 +511,16 @@ PaperState PaperTracker::update(const FramePacket& frame) {
         }
     }
 
-    const Detection detection = tracked_quad_has_shadow || tracked_quad_has_partial_fit
-                                    ? Detection{}
-                                    : detectPaper(frame, config_);
-    if (detection.area_fraction > 0.0 && !hasPersistentInteriorShadowBand(frame, detection.corners)) {
-        Quad corners = detection.corners;
-        if (has_previous_corners_ &&
-            meanCornerDistance(corners, previous_corners_) <= config_.max_smoothing_jump_px) {
-            const float alpha = std::clamp(config_.temporal_smoothing_alpha, 0.0F, 1.0F);
-            for (std::size_t i = 0; i < corners.size(); ++i) {
-                corners[i].x = alpha * corners[i].x + (1.0F - alpha) * previous_corners_[i].x;
-                corners[i].y = alpha * corners[i].y + (1.0F - alpha) * previous_corners_[i].y;
-            }
-        }
+    // A partial local fit may still use a fresh four-corner contour, checked against the trusted quad below.
+    const Detection detection = tracked_quad_has_shadow ? Detection{} : detectPaper(frame, config_);
+    const bool inset_fragment = detection.area_fraction > 0.0 && has_last_locked_corners_ &&
+                                looksLikeInsetContourFragment(
+                                    detection.corners, last_locked_corners_,
+                                    std::max(8.0F, static_cast<float>(config_.edge_tracking.search_radius_px)));
+    const bool detection_has_shadow = detection.area_fraction > 0.0 &&
+                                     hasPersistentInteriorShadowBand(frame, detection.corners);
+    if (detection.area_fraction > 0.0 && !detection_has_shadow && !inset_fragment) {
+        const Quad corners = detection.corners;
 
         auto homography = Homography::fromPointCorrespondences(corners, normalizedPaperCorners());
         if (homography.has_value()) {
@@ -471,6 +534,8 @@ PaperState PaperTracker::update(const FramePacket& frame) {
             state.status = consecutive_detections_ >= config_.consecutive_detections_required ? PaperStatus::Locked
                                                                                              : PaperStatus::Detecting;
             if (state.status == PaperStatus::Locked) {
+                last_locked_corners_ = corners;
+                has_last_locked_corners_ = true;
                 state.corners_image = corners;
                 state.image_to_normalized = homography;
                 state.confidence = std::min(1.0F, state.confidence + 0.05F);

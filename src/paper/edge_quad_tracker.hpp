@@ -20,11 +20,12 @@ struct EdgeQuadTrackerConfig {
 struct EdgeQuadFit {
     Quad corners{};
     float support = 0.0F;  // mean fraction of edge samples that agree, [0, 1]
+    std::array<bool, 4> supported_sides{};
 };
 
 // Refines a calibrated sheet quad (clockwise from top-left) against the bright-to-dark
-// transition along each side. At most one side may be unsupported (occluded); it keeps
-// its previous line. Returns nullopt instead of guessing when evidence is insufficient.
+// transition along each side. Three supported sides may refine the internal search seed, but
+// callers must not publish a quad unless supported_sides is true for all four sides.
 [[nodiscard]] std::optional<EdgeQuadFit> trackQuadEdges(const FramePacket& frame,
                                                         const Quad& previous,
                                                         const EdgeQuadTrackerConfig& config = {});

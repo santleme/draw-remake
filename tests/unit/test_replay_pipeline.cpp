@@ -39,6 +39,12 @@ std::size_t countLines(const std::string& text) {
     return lines;
 }
 
+drawremake::PaperTrackerConfig fixedPaperConfig(const SyntheticSceneSpec& spec) {
+    drawremake::PaperTrackerConfig config;
+    config.fixed_corners_normalized = spec.paper_corners_normalized;
+    return config;
+}
+
 TEST(ReplayPipelineTest, ReplaysSyntheticVideoAndEmitsOnePaperRecordPerFrame) {
     SyntheticSceneSpec spec;
     spec.frame_count = 5;
@@ -67,7 +73,7 @@ TEST(ReplayPipelineTest, EmitsPenObservationsWhenTrackerIsProvided) {
     spec.frame_count = 5;
     spec.pen_enabled = true;
     SyntheticFrameSource source(spec);
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTrackerConfig pen_config;
     pen_config.assisted_tip_normalized = spec.pen_start_normalized;
     PenTracker pen_tracker(pen_config);
@@ -109,7 +115,7 @@ TEST(ReplayPipelineTest, LowContactEvidenceDoesNotCommitInk) {
     spec.pen_contact_enabled = true;
     spec.ink_enabled = true;
     SyntheticFrameSource source(spec);
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTrackerConfig pen_config;
     pen_config.assisted_tip_normalized = spec.pen_start_normalized;
     PenTracker pen_tracker(pen_config);
@@ -144,7 +150,7 @@ TEST(ReplayPipelineTest, HighContactEvidenceCommitsInk) {
     spec.shadow_enabled = true;
     spec.ink_enabled = true;
     SyntheticFrameSource source(spec);
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTrackerConfig pen_config;
     pen_config.assisted_tip_normalized = spec.pen_start_normalized;
     PenTracker pen_tracker(pen_config);

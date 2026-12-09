@@ -158,6 +158,7 @@ std::optional<EdgeQuadFit> trackQuadEdges(const FramePacket& frame,
     EdgeQuadFit fit{previous, 0.0F};
     for (int iteration = 0; iteration < std::max(1, config.iterations); ++iteration) {
         std::array<Line, 4> lines{};
+        std::array<bool, 4> supported_sides{};
         int supported = 0;
         float total_support = 0.0F;
         for (std::size_t side = 0; side < 4; ++side) {
@@ -167,6 +168,7 @@ std::optional<EdgeQuadFit> trackQuadEdges(const FramePacket& frame,
             const auto line = fitSide(frame, a, b, config, support);
             if (line.has_value() && support >= config.min_side_support) {
                 lines[side] = *line;
+                supported_sides[side] = true;
                 ++supported;
                 total_support += support;
             } else {
@@ -185,7 +187,7 @@ std::optional<EdgeQuadFit> trackQuadEdges(const FramePacket& frame,
             }
             refined[corner] = *point;
         }
-        fit = {refined, total_support / 4.0F};
+        fit = {refined, total_support / static_cast<float>(supported), supported_sides};
     }
     return fit;
 }

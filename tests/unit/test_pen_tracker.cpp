@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "capture/synthetic_frame_source.hpp"
 #include "paper/paper_tracker.hpp"
@@ -24,6 +28,37 @@ Point2f expectedPenPosition(const SyntheticSceneSpec& spec, std::uint64_t sequen
             spec.pen_start_normalized.y + t * (spec.pen_end_normalized.y - spec.pen_start_normalized.y)};
 }
 
+drawremake::PaperTrackerConfig fixedPaperConfig(const SyntheticSceneSpec& spec) {
+    drawremake::PaperTrackerConfig config;
+    config.fixed_corners_normalized = spec.paper_corners_normalized;
+    return config;
+}
+
+drawremake::FramePacket makeGrayPenFrame(std::uint64_t sequence, int real_tip_x, bool horizontal,
+                                         bool real_visible, bool printed_line) {
+    constexpr int width = 640;
+    constexpr int height = 480;
+    std::vector<std::byte> pixels(static_cast<std::size_t>(width * height), std::byte{240});
+    const auto fill = [&pixels](int x0, int y0, int x1, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                pixels[static_cast<std::size_t>(y * width + x)] = std::byte{20};
+            }
+        }
+    };
+    if (real_visible && horizontal) {
+        fill(150, 198, 251, 203);
+    } else if (real_visible) {
+        fill(real_tip_x - 2, 100, real_tip_x + 3, 201);
+    }
+    if (printed_line) {
+        fill(390, 158, 461, 163);
+    }
+    return drawremake::FramePacket::fromVector(sequence, static_cast<std::int64_t>(sequence) * 16'666'666,
+                                                width, height, drawremake::PixelFormat::Gray8,
+                                                std::move(pixels));
+}
+
 TEST(PenTrackerTest, AssistedAcquisitionProducesVisibleTipInPaperCoordinates) {
     SyntheticSceneSpec spec;
     spec.frame_count = 2;
@@ -32,7 +67,7 @@ TEST(PenTrackerTest, AssistedAcquisitionProducesVisibleTipInPaperCoordinates) {
     const auto frame = source.next();
     ASSERT_TRUE(frame.has_value());
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     const auto paper = paper_tracker.update(*frame);
 
     PenTrackerConfig config;
@@ -57,7 +92,7 @@ TEST(PenTrackerTest, TracksMovingSyntheticPenWithSmallNormalizedError) {
     spec.pen_end_normalized = {0.62F, 0.57F};
     SyntheticFrameSource source(spec);
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTrackerConfig config;
     config.assisted_tip_normalized = spec.pen_start_normalized;
     PenTracker tracker(config);
@@ -81,7 +116,7 @@ TEST(PenTrackerTest, EstimatesPenAxisDirection) {
     spec.frame_count = 6;
     spec.pen_enabled = true;
     SyntheticFrameSource source(spec);
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTracker tracker;
     drawremake::PenObservation last;
     while (const auto frame = source.next()) {
@@ -103,7 +138,7 @@ TEST(SimplePenDetectorTest, DetectsSyntheticPenTipWithoutAssistance) {
     const auto frame = source.next();
     ASSERT_TRUE(frame.has_value());
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     const auto paper = paper_tracker.update(*frame);
     drawremake::SimplePenDetector detector;
     const auto detection = detector.detect(*frame, paper);
@@ -126,7 +161,7 @@ TEST(SimplePenDetectorTest, DoesNotDetectBlankPaper) {
     const auto frame = source.next();
     ASSERT_TRUE(frame.has_value());
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     const auto paper = paper_tracker.update(*frame);
     drawremake::SimplePenDetector detector;
     EXPECT_FALSE(detector.detect(*frame, paper).has_value());
@@ -140,7 +175,7 @@ TEST(PenTrackerTest, AutomaticallyAcquiresAndTracksMovingSyntheticPen) {
     spec.pen_end_normalized = {0.62F, 0.57F};
     SyntheticFrameSource source(spec);
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTrackerConfig config;
     config.assisted_tip_normalized.reset();
     config.automatic_acquisition = true;
@@ -177,7 +212,7 @@ TEST(PenTrackerTest, RemainsLostWhenAutomaticAcquisitionFindsNoPen) {
     const auto frame = source.next();
     ASSERT_TRUE(frame.has_value());
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     const auto paper = paper_tracker.update(*frame);
     PenTrackerConfig config;
     config.assisted_tip_normalized.reset();
@@ -194,7 +229,7 @@ TEST(PenTrackerTest, KeepsTrackingThroughFastInitialMotion) {
     spec.frame_count = 4;
     spec.pen_enabled = true;
     SyntheticFrameSource source(spec);
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTracker tracker;
 
     int visible_tracking_frames = 0;
@@ -217,7 +252,7 @@ TEST(PenTrackerTest, ReacquiresAfterTemporaryOcclusion) {
     spec.pen_hidden_end_frame = 8;
     SyntheticFrameSource source(spec);
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     PenTracker tracker;
     bool saw_invisible_coast = false;
     int first_tracking_after_occlusion = -1;
@@ -240,6 +275,76 @@ TEST(PenTrackerTest, ReacquiresAfterTemporaryOcclusion) {
     EXPECT_LE(first_tracking_after_occlusion, 10);
 }
 
+TEST(PenTrackerTest, ReacquiresAfterNinetyDegreeRotationAfterOcclusion) {
+    drawremake::PaperTrackerConfig paper_config;
+    paper_config.fixed_corners_normalized = drawremake::Quad{{{0.0F, 0.0F}, {1.0F, 0.0F},
+                                                               {1.0F, 1.0F}, {0.0F, 1.0F}}};
+    PaperTracker paper_tracker(paper_config);
+    PenTrackerConfig config;
+    config.assisted_tip_normalized = Point2f{200.0F / 639.0F, 200.0F / 479.0F};
+    config.acquisition_search_radius = 32;
+    config.reacquire_after_coast_frames = 1;
+    config.reacquisition_scan_interval_frames = 1;
+    PenTracker tracker(config);
+
+    auto initial = makeGrayPenFrame(0, 200, false, true, false);
+    const auto initial_state = paper_tracker.update(initial);
+    ASSERT_EQ(tracker.update(initial, initial_state).status, PenTrackingState::Tracking);
+    for (std::uint64_t sequence = 1; sequence <= 9; ++sequence) {
+        auto hidden = makeGrayPenFrame(sequence, 200, false, false, false);
+        (void)tracker.update(hidden, paper_tracker.update(hidden));
+    }
+
+    bool reacquired = false;
+    for (std::uint64_t sequence = 10; sequence <= 15; ++sequence) {
+        auto rotated = makeGrayPenFrame(sequence, 200, true, true, false);
+        const auto observation = tracker.update(rotated, paper_tracker.update(rotated));
+        reacquired = reacquired || (observation.tip_visible && observation.status != PenTrackingState::Coasting);
+    }
+    EXPECT_TRUE(reacquired);
+}
+
+TEST(PenTrackerTest, ReacquiresKnownPenInsteadOfHigherScoringPrintedLine) {
+    drawremake::PaperTrackerConfig paper_config;
+    paper_config.fixed_corners_normalized = drawremake::Quad{{{0.0F, 0.0F}, {1.0F, 0.0F},
+                                                               {1.0F, 1.0F}, {0.0F, 1.0F}}};
+    PaperTracker paper_tracker(paper_config);
+    PenTrackerConfig config;
+    config.assisted_tip_normalized = Point2f{300.0F / 639.0F, 200.0F / 479.0F};
+    config.acquisition_search_radius = 32;
+    config.reacquire_after_coast_frames = 1;
+    config.reacquisition_scan_interval_frames = 1;
+    PenTracker tracker(config);
+
+    auto initial = makeGrayPenFrame(0, 300, false, true, false);
+    ASSERT_EQ(tracker.update(initial, paper_tracker.update(initial)).status, PenTrackingState::Tracking);
+    for (std::uint64_t sequence = 1; sequence <= 9; ++sequence) {
+        auto hidden = makeGrayPenFrame(sequence, 300, false, false, false);
+        (void)tracker.update(hidden, paper_tracker.update(hidden));
+    }
+
+    auto candidates = makeGrayPenFrame(10, 200, false, true, true);
+    const auto paper = paper_tracker.update(candidates);
+    const drawremake::SimplePenDetector detector;
+    const auto detections = detector.detectCandidates(candidates, paper);
+    ASSERT_GE(detections.count, 2U);
+    const auto real = std::find_if(detections.candidates.begin(), detections.candidates.begin() +
+                                                                  static_cast<std::ptrdiff_t>(detections.count),
+                                   [](const auto& detection) { return std::abs(detection.tip_image.x - 200.0F) < 4.0F; });
+    const auto printed = std::find_if(detections.candidates.begin(), detections.candidates.begin() +
+                                                                     static_cast<std::ptrdiff_t>(detections.count),
+                                      [](const auto& detection) { return detection.tip_image.x >= 390.0F; });
+    ASSERT_NE(real, detections.candidates.begin() + static_cast<std::ptrdiff_t>(detections.count));
+    ASSERT_NE(printed, detections.candidates.begin() + static_cast<std::ptrdiff_t>(detections.count));
+    EXPECT_GT(printed->confidence, real->confidence);
+
+    const auto observation = tracker.update(candidates, paper);
+    ASSERT_TRUE(observation.tip_visible);
+    EXPECT_EQ(observation.status, PenTrackingState::Acquiring);
+    ASSERT_TRUE(observation.tip_image_raw.has_value());
+    EXPECT_NEAR(observation.tip_image_raw->x, 200.0F, 4.0F);
+}
+
 TEST(PenTrackerTest, CoastsWithoutVisibilityThenBecomesLost) {
     SyntheticSceneSpec spec;
     spec.frame_count = 2;
@@ -248,7 +353,7 @@ TEST(PenTrackerTest, CoastsWithoutVisibilityThenBecomesLost) {
     const auto initial = pen_source.next();
     ASSERT_TRUE(initial.has_value());
 
-    PaperTracker paper_tracker;
+    PaperTracker paper_tracker(fixedPaperConfig(spec));
     const auto initial_paper = paper_tracker.update(*initial);
     PenTrackerConfig config;
     config.assisted_tip_normalized = spec.pen_start_normalized;

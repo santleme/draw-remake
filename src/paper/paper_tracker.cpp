@@ -600,9 +600,9 @@ PaperState PaperTracker::update(const FramePacket& frame) {
 
     if (!tracked_quad_has_partial_fit) {
         has_previous_corners_ = false;
-        previous_homography_.reset();
         missed_frames_ = 0;
     }
+    previous_homography_.reset();
     consecutive_detections_ = 0;
     state.status = PaperStatus::Lost;
     state.confidence = 0.0F;

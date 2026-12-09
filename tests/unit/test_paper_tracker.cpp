@@ -533,3 +533,27 @@ TEST(PaperEdgeTrackingTest, ReacquiresAfterLossWhenGlobalContourTouchesFrameButA
     ASSERT_TRUE(state.image_to_normalized.has_value());
     expectCornersNear(state.corners_image, kSheet, 2.0F);
 }
+
+TEST(PaperEdgeTrackingTest, ReacquiresAfterLossFollowingPartialEdgeTracking) {
+    PaperTrackerConfig config;
+    config.detection_width = 640;
+    config.max_coast_frames = 2;
+    PaperTracker tracker(config);
+
+    PaperState state;
+    for (std::uint64_t sequence = 0; sequence < 3; ++sequence) {
+        state = tracker.update(makeSheetFrame(sequence, 0, 0));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Locked);
+
+    for (std::uint64_t sequence = 3; sequence < 6; ++sequence) {
+        state = tracker.update(makeSheetWithInteriorShadow(sequence, 150, 100, 450, 380, 80, 12));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Lost);
+    EXPECT_FALSE(state.image_to_normalized.has_value());
+
+    state = tracker.update(makeSheetConnectedToBrightFrameBorder(6));
+    EXPECT_EQ(state.status, PaperStatus::Locked);
+    ASSERT_TRUE(state.image_to_normalized.has_value());
+    expectCornersNear(state.corners_image, kSheet, 2.0F);
+}

@@ -254,27 +254,27 @@ Detection detectPaper(const FramePacket& frame, const PaperTrackerConfig& config
     }
 
     const cv::Mat view = makeFrameView(frame);
-    cv::Mat gray;
-    if (frame.format == PixelFormat::Gray8) {
-        gray = view;
-    } else if (frame.format == PixelFormat::Bgr8) {
-        cv::cvtColor(view, gray, cv::COLOR_BGR2GRAY);
-    } else {
-        cv::cvtColor(view, gray, cv::COLOR_RGB2GRAY);
-    }
-
     double scale = 1.0;
-    cv::Mat processing = gray;
+    cv::Mat processing;
     cv::Mat processing_color;
-    if (config.detection_width > 0 && gray.cols > config.detection_width) {
-        scale = static_cast<double>(config.detection_width) / static_cast<double>(gray.cols);
-        const int resized_height = std::max(1, static_cast<int>(std::lround(static_cast<double>(gray.rows) * scale)));
-        cv::resize(gray, processing, cv::Size(config.detection_width, resized_height), 0.0, 0.0, cv::INTER_AREA);
-        if (frame.format != PixelFormat::Gray8) {
-            cv::resize(view, processing_color, processing.size(), 0.0, 0.0, cv::INTER_AREA);
+    if (frame.format == PixelFormat::Gray8) {
+        processing = view;
+        if (config.detection_width > 0 && view.cols > config.detection_width) {
+            scale = static_cast<double>(config.detection_width) / static_cast<double>(view.cols);
+            const int resized_height =
+                std::max(1, static_cast<int>(std::lround(static_cast<double>(view.rows) * scale)));
+            cv::resize(view, processing, cv::Size(config.detection_width, resized_height), 0.0, 0.0, cv::INTER_AREA);
         }
-    } else if (frame.format != PixelFormat::Gray8) {
-        processing_color = view;
+    } else {
+        if (config.detection_width > 0 && view.cols > config.detection_width) {
+            scale = static_cast<double>(config.detection_width) / static_cast<double>(view.cols);
+            const int resized_height =
+                std::max(1, static_cast<int>(std::lround(static_cast<double>(view.rows) * scale)));
+            cv::resize(view, processing_color, cv::Size(config.detection_width, resized_height), 0.0, 0.0,
+                       cv::INTER_AREA);
+        } else {
+            processing_color = view;
+        }
     }
 
     cv::Mat mask;
@@ -304,7 +304,8 @@ Detection detectPaper(const FramePacket& frame, const PaperTrackerConfig& config
     std::vector<std::vector<cv::Point>> contours;
     cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
 
-    const double frame_area = static_cast<double>(processing.cols) * static_cast<double>(processing.rows);
+    const cv::Mat& detection_image = frame.format == PixelFormat::Gray8 ? processing : processing_color;
+    const double frame_area = static_cast<double>(detection_image.cols) * static_cast<double>(detection_image.rows);
     const double minimum_area = frame_area * static_cast<double>(config.min_area_fraction);
 
     double best_area = 0.0;
@@ -314,8 +315,8 @@ Detection detectPaper(const FramePacket& frame, const PaperTrackerConfig& config
     for (const auto& contour : contours) {
         const cv::Rect bounds = cv::boundingRect(contour);
         if (bounds.x <= kFrameBorderMargin || bounds.y <= kFrameBorderMargin ||
-            bounds.x + bounds.width >= processing.cols - kFrameBorderMargin ||
-            bounds.y + bounds.height >= processing.rows - kFrameBorderMargin) {
+            bounds.x + bounds.width >= detection_image.cols - kFrameBorderMargin ||
+            bounds.y + bounds.height >= detection_image.rows - kFrameBorderMargin) {
             continue;
         }
         const double area = cv::contourArea(contour);
@@ -484,11 +485,49 @@ PaperState PaperTracker::update(const FramePacket& frame) {
 
     bool tracked_quad_has_shadow = false;
     bool tracked_quad_has_partial_fit = false;
-    if (frame.isValid() && has_previous_corners_ && previous_homography_.has_value() &&
-        consecutive_detections_ >= config_.consecutive_detections_required) {
-        const auto fit = trackQuadEdges(frame, previous_corners_, config_.edge_tracking);
+    const bool tracking_locked_quad = has_previous_corners_ && previous_homography_.has_value() &&
+                                      consecutive_detections_ >= config_.consecutive_detections_required;
+    const bool reacquiring_from_last_lock = !previous_homography_.has_value() && has_last_locked_corners_;
+    Detection reacquisition_detection;
+    bool has_reacquisition_detection = false;
+    bool reacquisition_candidate_rejected = false;
+    bool reacquisition_candidate_inset = false;
+    if (frame.isValid() && reacquiring_from_last_lock) {
+        reacquisition_detection = detectPaper(frame, config_);
+        has_reacquisition_detection = true;
+        if (reacquisition_detection.area_fraction > 0.0) {
+            reacquisition_candidate_inset = looksLikeInsetContourFragment(
+                reacquisition_detection.corners, last_locked_corners_,
+                std::max(8.0F, static_cast<float>(config_.edge_tracking.search_radius_px)));
+            const bool detection_has_shadow = hasPersistentInteriorShadowBand(frame, reacquisition_detection.corners);
+            reacquisition_candidate_rejected = reacquisition_candidate_inset || detection_has_shadow;
+        }
+    }
+    const bool try_local_reacquisition = reacquiring_from_last_lock &&
+                                         (reacquisition_detection.area_fraction <= 0.0 ||
+                                          (reacquisition_candidate_rejected && !reacquisition_candidate_inset));
+    if (frame.isValid() && (tracking_locked_quad || try_local_reacquisition)) {
+        const Quad& seed = previous_homography_.has_value()
+                               ? previous_corners_
+                               : (has_previous_corners_ ? previous_corners_ : last_locked_corners_);
+        const auto fit = trackQuadEdges(frame, seed, config_.edge_tracking);
         if (fit.has_value() && hasFourSupportedSides(*fit)) {
-            tracked_quad_has_shadow = hasPersistentInteriorShadowBand(frame, fit->corners);
+            bool rejected_by_global_candidate = reacquiring_from_last_lock && reacquisition_candidate_rejected;
+            if (rejected_by_global_candidate) {
+                float max_candidate_delta = 0.0F;
+                for (std::size_t i = 0; i < fit->corners.size(); ++i) {
+                    max_candidate_delta = std::max(
+                        max_candidate_delta,
+                        std::hypot(fit->corners[i].x - reacquisition_detection.corners[i].x,
+                                   fit->corners[i].y - reacquisition_detection.corners[i].y));
+                }
+                // A distant segmented fragment cannot overrule a local fit supported on all four sides.
+                const float search_envelope = static_cast<float>(config_.edge_tracking.search_radius_px) +
+                                              config_.edge_tracking.max_corner_step_px;
+                rejected_by_global_candidate = reacquisition_candidate_inset || max_candidate_delta <= search_envelope;
+            }
+            tracked_quad_has_shadow = hasPersistentInteriorShadowBand(frame, fit->corners) ||
+                                      rejected_by_global_candidate;
             if (!tracked_quad_has_shadow) {
                 auto homography = Homography::fromPointCorrespondences(fit->corners, normalizedPaperCorners());
                 if (homography.has_value()) {
@@ -507,12 +546,15 @@ PaperState PaperTracker::update(const FramePacket& frame) {
             }
         } else if (fit.has_value() && !hasFourSupportedSides(*fit)) {
             previous_corners_ = fit->corners;
+            has_previous_corners_ = true;
             tracked_quad_has_partial_fit = true;
         }
     }
 
     // A partial local fit may still use a fresh four-corner contour, checked against the trusted quad below.
-    const Detection detection = tracked_quad_has_shadow ? Detection{} : detectPaper(frame, config_);
+    const Detection detection = has_reacquisition_detection
+                                    ? reacquisition_detection
+                                    : (tracked_quad_has_shadow ? Detection{} : detectPaper(frame, config_));
     const bool inset_fragment = detection.area_fraction > 0.0 && has_last_locked_corners_ &&
                                 looksLikeInsetContourFragment(
                                     detection.corners, last_locked_corners_,
@@ -556,9 +598,11 @@ PaperState PaperTracker::update(const FramePacket& frame) {
         return state;
     }
 
-    has_previous_corners_ = false;
-    previous_homography_.reset();
-    missed_frames_ = 0;
+    if (!tracked_quad_has_partial_fit) {
+        has_previous_corners_ = false;
+        previous_homography_.reset();
+        missed_frames_ = 0;
+    }
     consecutive_detections_ = 0;
     state.status = PaperStatus::Lost;
     state.confidence = 0.0F;

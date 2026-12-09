@@ -179,6 +179,24 @@ FramePacket makeSheetFrame(std::uint64_t sequence, int shift_x, int shift_y, int
                                    PixelFormat::Gray8, std::move(pixels));
 }
 
+FramePacket makeSheetConnectedToBrightFrameBorder(std::uint64_t sequence) {
+    constexpr int width = 640;
+    constexpr int height = 480;
+    std::vector<std::byte> pixels(static_cast<std::size_t>(width * height), std::byte{40});
+    for (int y = 100; y < 380; ++y) {
+        for (int x = 150; x < 450; ++x) {
+            pixels[static_cast<std::size_t>(y * width + x)] = std::byte{220};
+        }
+    }
+    for (int y = 0; y < 101; ++y) {
+        for (int x = 298; x < 303; ++x) {
+            pixels[static_cast<std::size_t>(y * width + x)] = std::byte{220};
+        }
+    }
+    return FramePacket::fromVector(sequence, static_cast<std::int64_t>(sequence) * 16'666'666, width, height,
+                                   PixelFormat::Gray8, std::move(pixels));
+}
+
 FramePacket makeThreeEdgeFrame(std::uint64_t sequence) {
     constexpr int width = 640;
     constexpr int height = 480;
@@ -192,7 +210,7 @@ FramePacket makeThreeEdgeFrame(std::uint64_t sequence) {
                                    PixelFormat::Gray8, std::move(pixels));
 }
 
-FramePacket makePersistentShadowFrame(std::uint64_t sequence, int shift_y) {
+FramePacket makePersistentShadowFrame(std::uint64_t sequence, int shift_y, int shadow_width = 40) {
     constexpr int width = 640;
     constexpr int height = 480;
     std::vector<std::byte> pixels(static_cast<std::size_t>(width * height), std::byte{40});
@@ -204,7 +222,7 @@ FramePacket makePersistentShadowFrame(std::uint64_t sequence, int shift_y) {
         }
     };
     fill(150, 100 + shift_y, 450, 380 + shift_y, std::byte{230});
-    fill(450, 100 + shift_y, 490, 380 + shift_y, std::byte{155});
+    fill(450, 100 + shift_y, 450 + shadow_width, 380 + shift_y, std::byte{155});
     return FramePacket::fromVector(sequence, static_cast<std::int64_t>(sequence) * 16'666'666, width, height,
                                    PixelFormat::Gray8, std::move(pixels));
 }
@@ -343,7 +361,7 @@ TEST(PaperTrackerTest, PersistentAdjacentShadowDoesNotLockAsPaper) {
     ASSERT_EQ(state.status, PaperStatus::Lost);
 
     for (std::uint64_t sequence = 19; sequence < 25; ++sequence) {
-        state = tracker.update(makePersistentShadowFrame(sequence, 12));
+        state = tracker.update(makePersistentShadowFrame(sequence, 12, 80));
         EXPECT_NE(state.status, PaperStatus::Locked) << "sequence " << sequence;
         EXPECT_FALSE(state.image_to_normalized.has_value()) << "sequence " << sequence;
     }
@@ -490,4 +508,28 @@ TEST(PaperEdgeTrackingTest, DegradesThenLosesWithoutEvidenceAndReacquires) {
     const auto reacquired = tracker.update(makeSheetFrame(5, 0, 0));
     EXPECT_EQ(reacquired.status, PaperStatus::Locked);
     EXPECT_TRUE(reacquired.image_to_normalized.has_value());
+}
+
+TEST(PaperEdgeTrackingTest, ReacquiresAfterLossWhenGlobalContourTouchesFrameButAllFourEdgesAreVisible) {
+    PaperTrackerConfig config;
+    config.detection_width = 640;
+    config.max_coast_frames = 2;
+    PaperTracker tracker(config);
+
+    PaperState state;
+    for (std::uint64_t sequence = 0; sequence < 3; ++sequence) {
+        state = tracker.update(makeSheetFrame(sequence, 0, 0));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Locked);
+
+    for (std::uint64_t sequence = 3; sequence <= 5; ++sequence) {
+        state = tracker.update(makeUniformDarkFrame(sequence));
+    }
+    ASSERT_EQ(state.status, PaperStatus::Lost);
+    ASSERT_FALSE(state.image_to_normalized.has_value());
+
+    state = tracker.update(makeSheetConnectedToBrightFrameBorder(6));
+    EXPECT_EQ(state.status, PaperStatus::Locked);
+    ASSERT_TRUE(state.image_to_normalized.has_value());
+    expectCornersNear(state.corners_image, kSheet, 2.0F);
 }

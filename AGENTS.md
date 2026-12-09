@@ -1,5 +1,7 @@
 # AGENTS — Constituição operacional do DrawRemake
 
+> **Skill obrigatória:** antes de iniciar qualquer tarefa, leia e siga `.devin/skills/padrao/SKILL.md` (fluxo de build, testes e Planning Checkpoint).
+
 Este arquivo orienta qualquer agente que trabalhe neste repositório. Leia `VISION.md` antes de alterar comportamento de produto. Em caso de conflito entre velocidade, precisão e honestidade visual, preserve primeiro a honestidade visual, depois a precisão, depois a velocidade — e registre o trade-off.
 
 ## 0. Filosofia de engenharia (estilo TinyGrad / OpenPilot)

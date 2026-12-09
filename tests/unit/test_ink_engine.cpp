@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
+#include <vector>
 
 #include "contact/contact_classifier.hpp"
 #include "ink/ink_engine.hpp"
@@ -118,6 +120,40 @@ TEST(StrokeCommitTriggerTest, EmitsSingleCommitAfterSettleAndPenExit) {
 
     // Subsequent idle frame does not re-emit.
     EXPECT_FALSE(trigger.update(42, pen(42, {0.80F, 0.80F}).timestamp_ns, {}, &pen_away).has_value());
+}
+
+drawremake::InkEvent pointEvent(std::uint64_t sequence, drawremake::TimestampNs timestamp_ns, Point2f position) {
+    drawremake::InkEvent event;
+    event.kind = drawremake::InkEventKind::PointCommitted;
+    event.sequence = sequence;
+    event.timestamp_ns = timestamp_ns;
+    event.point = drawremake::InkPoint{position, timestamp_ns, 0.9F};
+    return event;
+}
+
+TEST(StrokeCommitTriggerTest, NonFinitePointDoesNotPoisonBboxOrPenGuard) {
+    drawremake::StrokeCommitTrigger trigger(
+        drawremake::StrokeCommitConfig{.settle_duration_ns = 500'000'000, .min_points = 2});
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+
+    // A NaN point first in the block must not turn the bbox into NaN.
+    const std::vector<drawremake::InkEvent> block{pointEvent(0, 0, {nan, 0.5F}),
+                                                 pointEvent(1, 100'000'000, {0.20F, 0.30F}),
+                                                 pointEvent(2, 200'000'000, {0.30F, 0.40F})};
+    EXPECT_FALSE(trigger.update(2, 200'000'000, block).has_value());
+
+    // Settled, but the pen is still inside the valid part of the bbox: hold the commit.
+    const auto pen_inside = pen(72, {0.25F, 0.35F});
+    EXPECT_FALSE(trigger.update(72, pen_inside.timestamp_ns, {}, &pen_inside).has_value());
+
+    const auto pen_away = pen(80, {0.90F, 0.90F});
+    const auto commit = trigger.update(80, pen_away.timestamp_ns, {}, &pen_away);
+    ASSERT_TRUE(commit.has_value());
+    EXPECT_EQ(commit->point_count, 2);
+    EXPECT_FLOAT_EQ(commit->bbox_normalized.x1, 0.20F);
+    EXPECT_FLOAT_EQ(commit->bbox_normalized.y1, 0.30F);
+    EXPECT_FLOAT_EQ(commit->bbox_normalized.x2, 0.30F);
+    EXPECT_FLOAT_EQ(commit->bbox_normalized.y2, 0.40F);
 }
 
 }  // namespace

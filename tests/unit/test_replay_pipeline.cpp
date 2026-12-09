@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -225,6 +226,90 @@ TEST(ReplayPipelineTest, HonorsFrameLimit) {
 
     EXPECT_EQ(summary.frames_read, 4U);
     EXPECT_EQ(countLines(output.str()), 4U);
+}
+
+TEST(ReplayPipelineTest, EmitsStrokeCommitWithCropWhenInkStops) {
+    SyntheticSceneSpec spec;
+    spec.frame_count = 8;
+    spec.pen_enabled = true;
+    spec.pen_contact_enabled = true;
+    spec.shadow_enabled = true;
+    spec.ink_enabled = true;
+    SyntheticFrameSource source(spec);
+    PaperTracker paper_tracker;
+    PenTrackerConfig pen_config;
+    pen_config.assisted_tip_normalized = spec.pen_start_normalized;
+    PenTracker pen_tracker(pen_config);
+    StubContactEvidence evidence(0.9F);
+    drawremake::ContactClassifier contact_classifier;
+    drawremake::InkEngine ink;
+    drawremake::StrokeCommitConfig commit_config;
+    commit_config.settle_duration_ns = 0;
+    commit_config.min_points = 1;
+    // Synthetic pen rests inside the stroke bbox, so the pen guard would hold the commit forever. A negative
+    // margin makes the guard unsatisfiable: this test checks the commit/JSONL path, not the guard (see test_ink_engine).
+    commit_config.pen_guard_margin = -1.0F;
+    drawremake::StrokeCommitTrigger commit_trigger(commit_config);
+    Telemetry telemetry;
+    std::ostringstream output;
+    JsonlWriter writer(output);
+
+    ReplayOptions options;
+    ReplayModules modules;
+    modules.pen = &pen_tracker;
+    modules.contact_evidence = &evidence;
+    modules.contact_classifier = &contact_classifier;
+    modules.ink = &ink;
+    modules.commit_trigger = &commit_trigger;
+    modules.commit_crop = [](const drawremake::StrokeCommitEvent&, const drawremake::ReplayFrameSnapshot&) {
+        return std::string("crop.png");
+    };
+    const auto summary = runReplay(source, paper_tracker, telemetry, writer, options, modules);
+
+    EXPECT_GT(summary.ink_points_committed, 0U);
+    EXPECT_GT(summary.stroke_commits, 0U);
+    EXPECT_NE(output.str().find("\"type\":\"stroke_commit\""), std::string::npos);
+    EXPECT_NE(output.str().find("\"crop\":\"crop.png\""), std::string::npos);
+}
+
+// Pen observer that reports a non-finite tip, as a degenerate estimate would.
+class NonFinitePenObserver final : public drawremake::PenObserver {
+public:
+    [[nodiscard]] drawremake::PenObservation update(const drawremake::FramePacket& frame,
+                                                    const drawremake::PaperState&) override {
+        drawremake::PenObservation pen;
+        pen.sequence = frame.sequence;
+        pen.timestamp_ns = frame.timestamp_ns;
+        pen.status = drawremake::PenTrackingState::Tracking;
+        pen.tip_visible = true;
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        pen.tip_image = drawremake::Point2f{nan, nan};
+        pen.tip_normalized = drawremake::Point2f{nan, nan};
+        pen.confidence = nan;
+        return pen;
+    }
+};
+
+TEST(ReplayPipelineTest, WritesNonFinitePenEstimateAsNullInsteadOfInvalidJson) {
+    SyntheticSceneSpec spec;
+    spec.frame_count = 3;
+    SyntheticFrameSource source(spec);
+    PaperTracker paper_tracker;
+    NonFinitePenObserver pen;
+    Telemetry telemetry;
+    std::ostringstream output;
+    JsonlWriter writer(output);
+
+    ReplayOptions options;
+    ReplayModules modules;
+    modules.pen = &pen;
+    runReplay(source, paper_tracker, telemetry, writer, options, modules);
+
+    const std::string text = output.str();
+    EXPECT_EQ(text.find("nan"), std::string::npos);
+    EXPECT_NE(text.find("\"tip_image\":null"), std::string::npos);
+    EXPECT_NE(text.find("\"tip_normalized\":null"), std::string::npos);
+    EXPECT_NE(text.find("\"confidence\":null"), std::string::npos);
 }
 
 }  // namespace

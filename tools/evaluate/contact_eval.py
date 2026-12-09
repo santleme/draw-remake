@@ -22,11 +22,17 @@ def binary_metrics(labels):
     tn = sum(1 for truth, pred in labels if not truth and not pred)
     fp = sum(1 for truth, pred in labels if not truth and pred)
     fn = sum(1 for truth, pred in labels if truth and not pred)
-    precision = tp / (tp + fp) if tp + fp else 1.0
-    recall = tp / (tp + fn) if tp + fn else 1.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    # None means undefined (empty denominator), not a perfect score.
+    precision = tp / (tp + fp) if tp + fp else None
+    recall = tp / (tp + fn) if tp + fn else None
+    if precision is None or recall is None:
+        f1 = None
+    elif precision + recall == 0:
+        f1 = 0.0
+    else:
+        f1 = 2 * precision * recall / (precision + recall)
     accuracy = (tp + tn) / len(labels) if labels else 0.0
-    hover_fp_rate = fp / (fp + tn) if fp + tn else 0.0
+    hover_fp_rate = fp / (fp + tn) if fp + tn else None
     return {
         'frames': len(labels), 'tp': tp, 'tn': tn, 'fp': fp, 'fn': fn,
         'accuracy': accuracy, 'precision': precision, 'recall': recall, 'f1': f1,

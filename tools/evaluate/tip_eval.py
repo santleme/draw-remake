@@ -42,10 +42,12 @@ def evaluate(annotations, replay, tolerance_px):
         if paper is None and pen is None:
             missing += 1
             continue
-        if 'paper_corners' in truth and paper and 'corners_image' in paper:
-            corner_errors.extend(math.dist(a, b) for a, b in zip(truth['paper_corners'], paper['corners_image']))
+        if 'paper_corners' in truth and paper and paper.get('corners_image'):
+            # the writer emits null for a non-finite corner; it has no error to report
+            corner_errors.extend(math.dist(a, b) for a, b in zip(truth['paper_corners'], paper['corners_image'])
+                                 if b is not None)
         # A coasting prediction is not a claim that the tip is visible.
-        claims_tip = bool(pen and pen.get('tip_visible') and 'tip_image' in pen)
+        claims_tip = bool(pen and pen.get('tip_visible') and pen.get('tip_image') is not None)
         if truth.get('visibility') == 'visible':
             visible += 1
             if claims_tip:

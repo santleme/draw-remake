@@ -60,6 +60,12 @@ add_test(
 )
 
 add_test(
+    NAME contact_eval_metrics_unit
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/unit/contact_eval_metrics_test.py
+            --module ${CMAKE_CURRENT_SOURCE_DIR}/../tools/evaluate/contact_eval.py
+)
+
+add_test(
     NAME train_dataset_integrity
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/unit/train_dataset_test.py
             --dataset ${CMAKE_CURRENT_SOURCE_DIR}/../tools/train/dataset.py

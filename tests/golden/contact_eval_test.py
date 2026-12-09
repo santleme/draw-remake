@@ -27,7 +27,9 @@ result = subprocess.run(
 assert result.returncode == 0, result.stderr
 metrics = json.loads(result.stdout)
 assert metrics['frames'] == frames, metrics
+assert metrics['f1'] is not None, f'f1 indefinido (precision/recall sem dados): {metrics}'
 assert metrics['f1'] >= 0.70, metrics
+assert metrics['hover_false_positive_rate'] is not None, f'sem frames hover no replay: {metrics}'
 assert metrics['hover_false_positive_rate'] <= 0.40, metrics
 assert metrics['onset_latency_frames'] is not None and metrics['onset_latency_frames'] <= 3, metrics
 print('contact_eval_golden ok', json.dumps(metrics, sort_keys=True))

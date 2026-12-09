@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -39,6 +40,11 @@ public:
                                                           const PenObservation* pen = nullptr) {
         for (const auto& ev : ink_events) {
             if (ev.kind != InkEventKind::PointCommitted) {
+                continue;
+            }
+            // std::clamp returns NaN for NaN input, and min/max keep it: one NaN point would poison the bbox
+            // and silently disable the pen guard. A point without a finite position bounds nothing.
+            if (!std::isfinite(ev.point.position_normalized.x) || !std::isfinite(ev.point.position_normalized.y)) {
                 continue;
             }
             const float x = std::clamp(ev.point.position_normalized.x, 0.0F, 1.0F);

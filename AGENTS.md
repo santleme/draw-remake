@@ -94,7 +94,7 @@ Os módulos são profundos: interfaces pequenas, implementação complexa escond
 - Confianças e probabilidades: intervalo `[0, 1]`; nunca use valor mágico como `-1` para incerteza — use estado explícito.
 - Estado de tracking: `lost`, `acquiring`, `tracking`, `coasting`, `occluded`.
 - Estado de contato: `hover`, `touch`, `uncertain`.
-- Toda saída offline relevante é JSONL determinística: uma linha por frame/amostra, com timestamps, coordenadas, estados, confianças e tempos por estágio.
+- Toda saída offline relevante é JSONL determinística: uma linha por frame/amostra, com timestamps, coordenadas, estados, confianças e tempos por estágio. O JSONL nunca emite `NaN`/`Infinity`: float não-finito vira `null`, e um ponto `[x, y]` com qualquer coordenada não-finita vira `null` inteiro (nunca `[null, y]` nem `[null,null]`).
 
 ## 4. Concorrência e regras de tempo real
 

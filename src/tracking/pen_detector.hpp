@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <optional>
 
 #include "core/frame.hpp"
@@ -16,6 +18,11 @@ struct PenDetection {
     float length_px = 0.0F;
     float width_px = 0.0F;
     int area_px = 0;
+};
+
+struct PenDetectionSet {
+    std::array<PenDetection, 4> candidates{};
+    std::size_t count = 0;
 };
 
 struct SimplePenDetectorConfig {
@@ -35,6 +42,7 @@ public:
     explicit SimplePenDetector(SimplePenDetectorConfig config) : config_(config) {}
 
     [[nodiscard]] std::optional<PenDetection> detect(const FramePacket& frame, const PaperState& paper) const;
+    [[nodiscard]] PenDetectionSet detectCandidates(const FramePacket& frame, const PaperState& paper) const;
 
 private:
     SimplePenDetectorConfig config_;

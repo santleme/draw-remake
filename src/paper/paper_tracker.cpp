@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <opencv2/imgproc.hpp>
 #include <utility>
@@ -70,6 +71,78 @@ float meanCornerDistance(const Quad& a, const Quad& b) {
         sum += std::hypot(a[i].x - b[i].x, a[i].y - b[i].y);
     }
     return sum / static_cast<float>(a.size());
+}
+
+bool hasFourSupportedSides(const EdgeQuadFit& fit) {
+    return std::all_of(fit.supported_sides.begin(), fit.supported_sides.end(), [](const bool supported) {
+        return supported;
+    });
+}
+
+float frameLuma(const FramePacket& frame, float x, float y) {
+    x = std::clamp(x, 0.0F, static_cast<float>(frame.width - 1));
+    y = std::clamp(y, 0.0F, static_cast<float>(frame.height - 1));
+    const auto* pixel = frame.data() + static_cast<std::ptrdiff_t>(std::lround(y)) * frame.stride_bytes +
+                        static_cast<std::ptrdiff_t>(std::lround(x)) *
+                            static_cast<std::ptrdiff_t>(bytesPerPixel(frame.format));
+    const auto channel = [pixel](const int index) { return static_cast<float>(std::to_integer<int>(pixel[index])); };
+    if (frame.format == PixelFormat::Gray8) {
+        return channel(0);
+    }
+    const bool bgr = frame.format == PixelFormat::Bgr8;
+    return 0.299F * channel(bgr ? 2 : 0) + 0.587F * channel(1) + 0.114F * channel(bgr ? 0 : 2);
+}
+
+// A shadow band attached to the page can merge with it in the threshold mask and move the
+// external contour outward. Reject that contour when most samples on one side have a darker
+// strip just inside the proposed edge, followed by the brighter sheet farther inward.
+bool hasPersistentInteriorShadowBand(const FramePacket& frame, const Quad& corners) {
+    if (!frame.isValid()) {
+        return false;
+    }
+    constexpr int kSamples = 12;
+    constexpr float kNearDepths[] = {3.0F, 6.0F};
+    constexpr float kMinimumBandContrast = 40.0F;
+    constexpr float kMinimumBandFraction = 0.65F;
+    const float minimum_side = std::min({
+        std::hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y),
+        std::hypot(corners[2].x - corners[1].x, corners[2].y - corners[1].y),
+        std::hypot(corners[3].x - corners[2].x, corners[3].y - corners[2].y),
+        std::hypot(corners[0].x - corners[3].x, corners[0].y - corners[3].y)});
+    const float max_depth = std::min(48.0F, minimum_side * 0.2F);
+    if (max_depth < 20.0F) {
+        return false;
+    }
+
+    for (std::size_t side = 0; side < corners.size(); ++side) {
+        const Point2f& a = corners[side];
+        const Point2f& b = corners[(side + 1) % corners.size()];
+        const float length = std::hypot(b.x - a.x, b.y - a.y);
+        if (length < 20.0F) {
+            continue;
+        }
+        const Point2f tangent{(b.x - a.x) / length, (b.y - a.y) / length};
+        const Point2f inward{-tangent.y, tangent.x};
+        int band_samples = 0;
+        for (int sample = 0; sample < kSamples; ++sample) {
+            const float t = 0.08F + 0.84F * static_cast<float>(sample) / static_cast<float>(kSamples - 1);
+            const Point2f base{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+            const auto profile = [&](const float depth) {
+                return frameLuma(frame, base.x + inward.x * depth, base.y + inward.y * depth);
+            };
+
+            float near_luma = 0.0F;
+            for (const float depth : kNearDepths) {
+                near_luma = std::max(near_luma, profile(depth));
+            }
+            float inner_luma = std::max(profile(std::max(12.0F, max_depth * 0.5F)), profile(max_depth));
+            band_samples += inner_luma - near_luma >= kMinimumBandContrast ? 1 : 0;
+        }
+        if (static_cast<float>(band_samples) / static_cast<float>(kSamples) >= kMinimumBandFraction) {
+            return true;
+        }
+    }
+    return false;
 }
 
 std::vector<cv::Point2f> largestContourRectangle(const std::vector<std::vector<cv::Point>>& contours,
@@ -292,7 +365,8 @@ PaperState PaperTracker::updateCalibrated(const FramePacket& frame) {
     }
 
     const auto fit = trackQuadEdges(frame, previous_corners_, config_.edge_tracking);
-    if (fit.has_value()) {
+    if (fit.has_value() && hasFourSupportedSides(*fit) &&
+        !hasPersistentInteriorShadowBand(frame, fit->corners)) {
         auto homography = Homography::fromPointCorrespondences(fit->corners, normalizedPaperCorners());
         if (homography.has_value()) {
             previous_corners_ = fit->corners;
@@ -304,13 +378,14 @@ PaperState PaperTracker::updateCalibrated(const FramePacket& frame) {
             state.status = PaperStatus::Locked;
             return state;
         }
+    } else if (fit.has_value() && !hasFourSupportedSides(*fit)) {
+        previous_corners_ = fit->corners;
     }
 
     // The last verified quad stays as the search seed, but is only published for a short coast.
     if (previous_homography_.has_value() && missed_frames_ < config_.max_coast_frames) {
         ++missed_frames_;
         state.status = PaperStatus::Degraded;
-        state.corners_image = previous_corners_;
         state.confidence = static_cast<float>(
             0.5 * (1.0 - static_cast<double>(missed_frames_) / static_cast<double>(std::max(1, config_.max_coast_frames))));
         return state;
@@ -343,27 +418,37 @@ PaperState PaperTracker::update(const FramePacket& frame) {
         }
     }
 
+    bool tracked_quad_has_shadow = false;
+    bool tracked_quad_has_partial_fit = false;
     if (frame.isValid() && has_previous_corners_ && previous_homography_.has_value() &&
         consecutive_detections_ >= config_.consecutive_detections_required) {
         const auto fit = trackQuadEdges(frame, previous_corners_, config_.edge_tracking);
-        if (fit.has_value()) {
-            auto homography = Homography::fromPointCorrespondences(fit->corners, normalizedPaperCorners());
-            if (homography.has_value()) {
-                previous_corners_ = fit->corners;
-                previous_homography_ = homography;
-                consecutive_detections_ = config_.consecutive_detections_required;
-                missed_frames_ = 0;
-                state.corners_image = fit->corners;
-                state.image_to_normalized = homography;
-                state.confidence = fit->support;
-                state.status = PaperStatus::Locked;
-                return state;
+        if (fit.has_value() && hasFourSupportedSides(*fit)) {
+            tracked_quad_has_shadow = hasPersistentInteriorShadowBand(frame, fit->corners);
+            if (!tracked_quad_has_shadow) {
+                auto homography = Homography::fromPointCorrespondences(fit->corners, normalizedPaperCorners());
+                if (homography.has_value()) {
+                    previous_corners_ = fit->corners;
+                    previous_homography_ = homography;
+                    consecutive_detections_ = config_.consecutive_detections_required;
+                    missed_frames_ = 0;
+                    state.corners_image = fit->corners;
+                    state.image_to_normalized = homography;
+                    state.confidence = fit->support;
+                    state.status = PaperStatus::Locked;
+                    return state;
+                }
             }
+        } else if (fit.has_value() && !hasFourSupportedSides(*fit)) {
+            previous_corners_ = fit->corners;
+            tracked_quad_has_partial_fit = true;
         }
     }
 
-    const Detection detection = detectPaper(frame, config_);
-    if (detection.area_fraction > 0.0) {
+    const Detection detection = tracked_quad_has_shadow || tracked_quad_has_partial_fit
+                                    ? Detection{}
+                                    : detectPaper(frame, config_);
+    if (detection.area_fraction > 0.0 && !hasPersistentInteriorShadowBand(frame, detection.corners)) {
         Quad corners = detection.corners;
         if (has_previous_corners_ &&
             meanCornerDistance(corners, previous_corners_) <= config_.max_smoothing_jump_px) {
@@ -382,23 +467,24 @@ PaperState PaperTracker::update(const FramePacket& frame) {
             previous_homography_ = homography;
             has_previous_corners_ = true;
 
-            state.corners_image = corners;
-            state.image_to_normalized = homography;
             state.confidence = detectionConfidence(detection);
             state.status = consecutive_detections_ >= config_.consecutive_detections_required ? PaperStatus::Locked
                                                                                              : PaperStatus::Detecting;
             if (state.status == PaperStatus::Locked) {
+                state.corners_image = corners;
+                state.image_to_normalized = homography;
                 state.confidence = std::min(1.0F, state.confidence + 0.05F);
             }
             return state;
         }
     }
 
-    consecutive_detections_ = 0;
+    if (!tracked_quad_has_partial_fit) {
+        consecutive_detections_ = 0;
+    }
     if (has_previous_corners_ && previous_homography_.has_value() && missed_frames_ < config_.max_coast_frames) {
         ++missed_frames_;
         state.status = PaperStatus::Degraded;
-        state.corners_image = previous_corners_;
         const double remaining = 1.0 - static_cast<double>(missed_frames_) /
                                             static_cast<double>(std::max(1, config_.max_coast_frames));
         state.confidence = static_cast<float>(0.5 * std::clamp(remaining, 0.0, 1.0));
@@ -408,6 +494,7 @@ PaperState PaperTracker::update(const FramePacket& frame) {
     has_previous_corners_ = false;
     previous_homography_.reset();
     missed_frames_ = 0;
+    consecutive_detections_ = 0;
     state.status = PaperStatus::Lost;
     state.confidence = 0.0F;
     return state;

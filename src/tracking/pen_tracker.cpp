@@ -60,6 +60,33 @@ bool extractTemplate(const cv::Mat& gray,
     return true;
 }
 
+float rotationCompensatedTemplateScore(const std::vector<unsigned char>& reference_pixels,
+                                      const int width,
+                                      const int height,
+                                      const std::vector<unsigned char>& candidate_pixels) {
+    const std::size_t expected_size = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    if (width <= 0 || height <= 0 || reference_pixels.size() != expected_size ||
+        candidate_pixels.size() != expected_size) {
+        return 0.0F;
+    }
+    cv::Mat reference(height, width, CV_8UC1, const_cast<unsigned char*>(reference_pixels.data()));
+    cv::Mat candidate(height, width, CV_8UC1, const_cast<unsigned char*>(candidate_pixels.data()));
+    float best_score = 0.0F;
+    cv::Mat rotated = reference;
+    for (int rotation = 0; rotation < 4; ++rotation) {
+        cv::Mat matches;
+        cv::matchTemplate(candidate, rotated, matches, cv::TM_CCOEFF_NORMED);
+        const float score = matches.at<float>(0, 0);
+        if (std::isfinite(score)) {
+            best_score = std::max(best_score, std::clamp(score, 0.0F, 1.0F));
+        }
+        cv::Mat next;
+        cv::rotate(rotated, next, cv::ROTATE_90_CLOCKWISE);
+        rotated = std::move(next);
+    }
+    return best_score;
+}
+
 float parabolicOffset(const float left, const float center, const float right) {
     const float denominator = left - 2.0F * center + right;
     if (std::abs(denominator) < 1.0e-6F) {
@@ -284,31 +311,6 @@ void updateAxisEstimate(const cv::Mat& gray,
 }
 
 
-bool acquireFromDetection(const FramePacket& frame,
-                          const cv::Mat& gray,
-                          const PaperState& paper,
-                          const PenTrackerConfig& config,
-                          SimplePenDetector& detector,
-                          std::vector<unsigned char>& template_pixels,
-                          int& template_width,
-                          int& template_height,
-                          Point2f& initial_tip,
-                          Point2f& initial_axis,
-                          float& confidence) {
-    const auto detection = detector.detect(frame, paper);
-    if (!detection.has_value()) {
-        return false;
-    }
-    if (!extractTemplate(gray, detection->tip_image, config.template_radius, config.min_template_stddev, template_pixels,
-                         template_width, template_height)) {
-        return false;
-    }
-    initial_tip = detection->tip_image;
-    initial_axis = detection->axis_image;
-    confidence = detection->confidence;
-    return true;
-}
-
 double frameDeltaSeconds(const TimestampNs newer, const TimestampNs older) {
     if (newer <= older) {
         return 0.0;
@@ -472,52 +474,81 @@ PenObservation PenTracker::update(const FramePacket& frame, const PaperState& pa
     const int scan_interval = std::max(1, config_.reacquisition_scan_interval_frames);
     const bool scan_due = coast_frames_ >= first_scan_frame && (coast_frames_ - first_scan_frame) % scan_interval == 0;
     if (config_.automatic_acquisition && scan_due) {
-        Point2f redetected_tip;
-        Point2f redetected_axis;
-        float redetected_confidence = 0.0F;
+        const float speed = std::hypot(velocity_px_per_second_.x, velocity_px_per_second_.y);
+        const float occlusion_seconds = static_cast<float>(coast_frames_) / 60.0F;
+        const float allowed_jump = std::min(config_.max_reacquisition_jump_px,
+                                            42.0F + speed * occlusion_seconds + 8.0F * static_cast<float>(coast_frames_));
+        std::optional<PenDetection> redetected;
         std::vector<unsigned char> redetected_template;
         int redetected_width = 0;
         int redetected_height = 0;
-        if (acquireFromDetection(frame, gray, paper, config_, detector_, redetected_template, redetected_width,
-                                 redetected_height, redetected_tip, redetected_axis, redetected_confidence)) {
-            const float speed = std::hypot(velocity_px_per_second_.x, velocity_px_per_second_.y);
-            const float occlusion_seconds = static_cast<float>(coast_frames_) / 60.0F;
-            const float allowed_jump = std::min(config_.max_reacquisition_jump_px,
-                                                42.0F + speed * occlusion_seconds + 8.0F * static_cast<float>(coast_frames_));
-            const float jump = std::min(std::hypot(redetected_tip.x - predicted.x, redetected_tip.y - predicted.y),
-                                        std::hypot(redetected_tip.x - last_tip_image_.x, redetected_tip.y - last_tip_image_.y));
-            const float axis_consistency = axis_image_.has_value() ? redetected_axis.x * axis_image_->x +
-                                                                     redetected_axis.y * axis_image_->y
-                                                                   : 1.0F;
-            if (jump > allowed_jump || axis_consistency < 0.25F) {
-                goto reacquisition_rejected;
+        float redetected_appearance = 0.0F;
+        float best_evidence = -1.0F;
+        const PenDetectionSet candidates = detector_.detectCandidates(frame, paper);
+        for (std::size_t candidate_index = 0; candidate_index < candidates.count; ++candidate_index) {
+            const PenDetection& candidate = candidates.candidates[candidate_index];
+            const float jump = std::min(std::hypot(candidate.tip_image.x - predicted.x,
+                                                    candidate.tip_image.y - predicted.y),
+                                        std::hypot(candidate.tip_image.x - last_tip_image_.x,
+                                                   candidate.tip_image.y - last_tip_image_.y));
+            if (jump > allowed_jump) {
+                continue;
             }
+            std::vector<unsigned char> candidate_template;
+            int candidate_width = 0;
+            int candidate_height = 0;
+            if (!extractTemplate(gray, candidate.tip_image, config_.template_radius, config_.min_template_stddev,
+                                 candidate_template, candidate_width, candidate_height)) {
+                continue;
+            }
+            const float appearance = rotationCompensatedTemplateScore(
+                template_pixels_, template_width_, template_height_, candidate_template);
+            if (appearance < config_.min_match_score) {
+                continue;
+            }
+            const float axis_alignment = axis_image_.has_value()
+                                             ? std::clamp(candidate.axis_image.x * axis_image_->x +
+                                                              candidate.axis_image.y * axis_image_->y,
+                                                          -1.0F, 1.0F)
+                                             : 1.0F;
+            const float axis_evidence = axis_confidence_ > 0.35F ? 0.5F * (1.0F + axis_alignment) : 1.0F;
+            const float evidence = 0.75F * appearance + 0.25F * axis_evidence;
+            if (evidence > best_evidence) {
+                best_evidence = evidence;
+                redetected = candidate;
+                redetected_template = std::move(candidate_template);
+                redetected_width = candidate_width;
+                redetected_height = candidate_height;
+                redetected_appearance = appearance;
+            }
+        }
+
+        if (redetected.has_value()) {
             template_pixels_ = std::move(redetected_template);
             template_width_ = redetected_width;
             template_height_ = redetected_height;
-            last_tip_image_ = redetected_tip;
+            last_tip_image_ = redetected->tip_image;
             velocity_px_per_second_ = {};
             last_timestamp_ns_ = frame.timestamp_ns;
             coast_frames_ = 0;
             acquisition_settling_frames_ = 2;
-            axis_image_ = redetected_axis;
+            axis_image_ = redetected->axis_image;
             axis_confidence_ = 0.75F;
-            updateAxisEstimate(gray, redetected_tip, config_, axis_image_, axis_confidence_);
+            updateAxisEstimate(gray, redetected->tip_image, config_, axis_image_, axis_confidence_);
             output_filter_.reset();
-            const Point2f filtered = output_filter_.filter(redetected_tip, 1.0 / 60.0);
+            const Point2f filtered = output_filter_.filter(redetected->tip_image, 1.0 / 60.0);
             observation.status = PenTrackingState::Acquiring;
             observation.tip_image = filtered;
-            observation.tip_image_raw = redetected_tip;
-            observation.tip_normalized = normalizedFromImage(paper, redetected_tip);
+            observation.tip_image_raw = redetected->tip_image;
+            observation.tip_normalized = normalizedFromImage(paper, redetected->tip_image);
             observation.tip_visible = true;
-            observation.confidence = redetected_confidence;
-            observation.template_match_score = 0.0F;
+            observation.confidence = redetected->confidence;
+            observation.template_match_score = redetected_appearance;
             observation.axis_image = axis_image_;
             observation.axis_confidence = axis_confidence_;
             return observation;
         }
     }
-reacquisition_rejected:
     if (coast_frames_ <= config_.max_coast_frames) {
         observation.status = PenTrackingState::Coasting;
         observation.tip_image = predicted;

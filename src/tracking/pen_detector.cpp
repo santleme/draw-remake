@@ -32,8 +32,16 @@ float clamp01(const float value) {
 }  // namespace
 
 std::optional<PenDetection> SimplePenDetector::detect(const FramePacket& frame, const PaperState& paper) const {
-    if (!frame.isValid() || !paper.image_to_normalized.has_value() || paper.confidence < 0.2F) {
+    const PenDetectionSet candidates = detectCandidates(frame, paper);
+    if (candidates.count == 0) {
         return std::nullopt;
+    }
+    return candidates.candidates[0];
+}
+
+PenDetectionSet SimplePenDetector::detectCandidates(const FramePacket& frame, const PaperState& paper) const {
+    if (!frame.isValid() || !paper.image_to_normalized.has_value() || paper.confidence < 0.2F) {
+        return {};
     }
 
     const cv::Mat gray = grayImage(frame);
@@ -44,7 +52,7 @@ std::optional<PenDetection> SimplePenDetector::detect(const FramePacket& frame, 
         polygon.emplace_back(static_cast<int>(std::lround(corner.x)), static_cast<int>(std::lround(corner.y)));
     }
     if (polygon.size() != 4) {
-        return std::nullopt;
+        return {};
     }
     cv::fillConvexPoly(paper_mask, polygon, cv::Scalar(255), cv::LINE_8);
 
@@ -59,8 +67,7 @@ std::optional<PenDetection> SimplePenDetector::detect(const FramePacket& frame, 
     cv::Mat centroids;
     const int component_count = cv::connectedComponentsWithStats(dark_mask, labels, stats, centroids, 8, CV_32S);
 
-    std::optional<PenDetection> best;
-    float best_confidence = 0.0F;
+    PenDetectionSet candidates;
     for (int component = 1; component < component_count; ++component) {
         const int area = stats.at<int>(component, cv::CC_STAT_AREA);
         if (area < config_.min_component_area_px || area > config_.max_component_area_px) {
@@ -153,21 +160,29 @@ std::optional<PenDetection> SimplePenDetector::detect(const FramePacket& frame, 
             continue;
         }
 
-        if (confidence > best_confidence) {
-            PenDetection detection;
-            detection.tip_image = {tip.x, tip.y};
-            detection.tail_image = {tail.x, tail.y};
-            detection.axis_image = {(tail.x - tip.x) / axis_length, (tail.y - tip.y) / axis_length};
-            detection.confidence = confidence;
-            detection.length_px = length;
-            detection.width_px = component_width;
-            detection.area_px = area;
-            best = detection;
-            best_confidence = confidence;
+        PenDetection detection;
+        detection.tip_image = {tip.x, tip.y};
+        detection.tail_image = {tail.x, tail.y};
+        detection.axis_image = {(tail.x - tip.x) / axis_length, (tail.y - tip.y) / axis_length};
+        detection.confidence = confidence;
+        detection.length_px = length;
+        detection.width_px = component_width;
+        detection.area_px = area;
+        std::size_t position = 0;
+        while (position < candidates.count && candidates.candidates[position].confidence >= confidence) {
+            ++position;
         }
+        if (position == candidates.candidates.size()) {
+            continue;
+        }
+        const std::size_t next_count = std::min(candidates.count + 1, candidates.candidates.size());
+        for (std::size_t index = next_count; index > position + 1; --index) {
+            candidates.candidates[index - 1] = candidates.candidates[index - 2];
+        }
+        candidates.candidates[position] = detection;
+        candidates.count = next_count;
     }
-
-    return best;
+    return candidates;
 }
 
 }  // namespace drawremake

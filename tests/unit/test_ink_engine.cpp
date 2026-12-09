@@ -41,10 +41,10 @@ ContactAssessment contact(std::uint64_t sequence, ContactState state, bool commi
 
 TEST(InkEngineTest, CommitsOnlyVisibleTouchPointsIntoActiveStroke) {
     InkEngine ink;
-    ink.update(pen(0, {0.10F, 0.10F}), contact(0, ContactState::Touch, true));
-    ink.update(pen(1, {0.12F, 0.12F}), contact(1, ContactState::Touch, true));
-    ink.update(pen(2, {0.20F, 0.20F}), contact(2, ContactState::Uncertain, false));
-    ink.update(pen(3, {0.21F, 0.21F}), contact(3, ContactState::Hover, false));
+    (void)ink.update(pen(0, {0.10F, 0.10F}), contact(0, ContactState::Touch, true));
+    (void)ink.update(pen(1, {0.12F, 0.12F}), contact(1, ContactState::Touch, true));
+    (void)ink.update(pen(2, {0.20F, 0.20F}), contact(2, ContactState::Uncertain, false));
+    (void)ink.update(pen(3, {0.21F, 0.21F}), contact(3, ContactState::Hover, false));
 
     const auto strokes = ink.strokes();
     ASSERT_EQ(strokes.size(), 1U);
@@ -55,9 +55,9 @@ TEST(InkEngineTest, CommitsOnlyVisibleTouchPointsIntoActiveStroke) {
 
 TEST(InkEngineTest, StartsNewStrokeAfterContactGap) {
     InkEngine ink;
-    ink.update(pen(0, {0.10F, 0.10F}), contact(0, ContactState::Touch, true));
-    ink.update(pen(1, {0.20F, 0.20F}), contact(1, ContactState::Hover, false));
-    ink.update(pen(2, {0.30F, 0.30F}), contact(2, ContactState::Touch, true));
+    (void)ink.update(pen(0, {0.10F, 0.10F}), contact(0, ContactState::Touch, true));
+    (void)ink.update(pen(1, {0.20F, 0.20F}), contact(1, ContactState::Hover, false));
+    (void)ink.update(pen(2, {0.30F, 0.30F}), contact(2, ContactState::Touch, true));
 
     const auto strokes = ink.strokes();
     ASSERT_EQ(strokes.size(), 2U);
@@ -70,20 +70,20 @@ TEST(InkEngineTest, StartsNewStrokeAfterContactGap) {
 TEST(InkEngineTest, RejectsCoastingAndLowConfidencePointsEvenWhenTouchIsCommitted) {
     InkEngine ink;
     auto coasting = pen(0, {0.10F, 0.10F}, false, PenTrackingState::Coasting);
-    ink.update(coasting, contact(0, ContactState::Touch, true));
+    (void)ink.update(coasting, contact(0, ContactState::Touch, true));
 
     auto weak = pen(1, {0.11F, 0.11F});
     weak.confidence = 0.05F;
-    ink.update(weak, contact(1, ContactState::Touch, true));
+    (void)ink.update(weak, contact(1, ContactState::Touch, true));
 
     EXPECT_TRUE(ink.strokes().empty());
 }
 
 TEST(InkEngineTest, SuppressesSubPixelDuplicateNormalizedPoints) {
     InkEngine ink;
-    ink.update(pen(0, {0.10F, 0.10F}), contact(0, ContactState::Touch, true));
-    ink.update(pen(1, {0.1002F, 0.1001F}), contact(1, ContactState::Touch, true));
-    ink.update(pen(2, {0.1030F, 0.1030F}), contact(2, ContactState::Touch, true));
+    (void)ink.update(pen(0, {0.10F, 0.10F}), contact(0, ContactState::Touch, true));
+    (void)ink.update(pen(1, {0.1002F, 0.1001F}), contact(1, ContactState::Touch, true));
+    (void)ink.update(pen(2, {0.1030F, 0.1030F}), contact(2, ContactState::Touch, true));
 
     ASSERT_EQ(ink.strokes().size(), 1U);
     EXPECT_EQ(ink.strokes()[0].points.size(), 2U);
